@@ -430,7 +430,6 @@ function datosGrid() {
     else if (!mapa[nom].area && area) mapa[nom].area = areaKey(area);
   };
   ROSTER.filter(r => r.sucursal === gridSuc).forEach(r => pon(r.nombre, r.monto, r.area));
-  gridExtra.filter(r => r.sucursal === gridSuc).forEach(r => pon(r.nombre, r.monto, r.area));
   ULT_S.filter(s => s.sucursal === gridSuc && s.nombre).forEach(s => pon(s.nombre.toUpperCase(), Number(s.monto) || 0, s.area));
   return mapa;
 }
@@ -467,8 +466,8 @@ function renderGrid() {
   tabla.innerHTML = html;
 }
 async function setArea(nombre, area) {
-  gridExtra.forEach(r => { if (r.nombre === nombre && r.sucursal === gridSuc) r.area = area; });
   ROSTER.forEach(r => { if (r.nombre === nombre && r.sucursal === gridSuc) r.area = area; });
+  await sb.from('trabajadores').update({ area: area || null }).eq('sucursal', gridSuc).ilike('nombre', nombre);
   await sb.from('sueldos_sucursal').update({ area: area || null }).eq('sucursal', gridSuc).ilike('nombre', nombre);
   cargarTodo();
 }
@@ -483,24 +482,36 @@ async function toggleDia(chk, nombre, fecha, monto, idExistente, area) {
 }
 $('grid-cerv').onclick = () => { gridSuc = 'Cervecería'; $('grid-cerv').classList.add('activo'); $('grid-live').classList.remove('activo'); renderGrid(); };
 $('grid-live').onclick = () => { gridSuc = 'Live'; $('grid-live').classList.add('activo'); $('grid-cerv').classList.remove('activo'); renderGrid(); };
-$('grid-agregar').onclick = () => {
+$('grid-agregar').onclick = async () => {
   const nom = $('grid-nuevo').value.trim().toUpperCase();
   const m = parseFloat($('grid-nuevo-monto').value);
   if (!nom || isNaN(m)) { alert('Escribe el nombre y el sueldo por día.'); return; }
-  gridExtra.push({ nombre: nom, sucursal: gridSuc, monto: m, area: '' });
+  const { error } = await sb.from('trabajadores').insert({ sucursal: gridSuc, nombre: nom, monto: m });
+  if (error) { alert('No se guardó: ' + error.message); return; }
   $('grid-nuevo').value = ''; $('grid-nuevo-monto').value = '';
-  renderGrid();
+  cargarTodo();
 };
 
 let ROSTER = [];
 async function cargarRoster() {
-  const { data } = await sb.from('sueldos_sucursal').select('nombre, sucursal, monto, area, created_at').order('created_at', { ascending: false }).limit(500);
+  const [{ data }, { data: trab }] = await Promise.all([
+    sb.from('sueldos_sucursal').select('nombre, sucursal, monto, area, created_at').order('created_at', { ascending: false }).limit(500),
+    sb.from('trabajadores').select('id, nombre, sucursal, monto, area').order('nombre')
+  ]);
   const vistos = {};
   (data || []).forEach(r => {
     if (!r.nombre) return;
     const k = r.nombre.toUpperCase() + '|' + r.sucursal;
     if (!vistos[k]) vistos[k] = { nombre: r.nombre.toUpperCase(), sucursal: r.sucursal, monto: Number(r.monto) || 0, area: '' };
     if (!vistos[k].area && r.area) vistos[k].area = r.area;
+  });
+  (trab || []).forEach(t => {
+    if (!t.nombre) return;
+    const k = t.nombre.toUpperCase() + '|' + t.sucursal;
+    if (!vistos[k]) vistos[k] = { nombre: t.nombre.toUpperCase(), sucursal: t.sucursal, monto: Number(t.monto) || 0, area: t.area || '' };
+    vistos[k].tid = t.id;
+    if (t.area) vistos[k].area = t.area;
+    if (Number(t.monto)) vistos[k].monto = Number(t.monto);
   });
   ROSTER = Object.values(vistos).sort((a, b) => a.nombre.localeCompare(b.nombre));
   renderRoster();
