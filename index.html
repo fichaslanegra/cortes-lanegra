@@ -139,6 +139,10 @@
       <div><label>Efectivo</label><input id="ct-efectivo" type="number" inputmode="decimal" placeholder="0.00"></div>
       <div><label>Tarjeta</label><input id="ct-tarjeta" type="number" inputmode="decimal" placeholder="0.00"></div>
     </div>
+    <div class="row2">
+      <div><label>Propina del día</label><input id="ct-propina" type="number" inputmode="decimal" placeholder="0.00"></div>
+      <div><label>Trabajadores del día</label><input id="ct-trabajadores" type="number" inputmode="numeric" placeholder="Ej. 4"></div>
+    </div>
     <label>Nota (opcional)</label>
     <input id="ct-nota" type="text" placeholder="Ej. Corte Z, turno completo">
     <button id="btn-corte">GUARDAR CORTE</button>
@@ -265,6 +269,7 @@ async function cargarTodo() {
     (Number(c.total) === 0 && c.foto_url ? '<span class="pend">⏳ POR TRANSCRIBIR</span>' : '') +
     '<div class="monto">' + fmt(c.total) + '</div>' +
     '<div class="detalle">Efectivo ' + fmt(c.efectivo) + ' · Tarjeta ' + fmt(c.tarjeta) + (c.nota ? ' · ' + c.nota : '') + '</div>' +
+    (Number(c.propina) > 0 ? '<div class="detalle">💰 Propina ' + fmt(c.propina) + (c.trabajadores ? ' ÷ ' + c.trabajadores + ' trabajadores = <b>' + fmt(Number(c.propina) / Number(c.trabajadores)) + ' c/u</b>' : ' · (falta # de trabajadores)') + '</div>' : '') +
     '</div><button class="del" onclick="borrarCorte(' + c.id + ')">✕</button></div>').join('')
     : '<p class="vacio">Sin cortes registrados esta semana.</p>';
 
@@ -303,11 +308,13 @@ $('btn-corte').onclick = async () => {
     total: isNaN(total) ? 0 : total,
     efectivo: parseFloat($('ct-efectivo').value) || 0,
     tarjeta: parseFloat($('ct-tarjeta').value) || 0,
+    propina: parseFloat($('ct-propina').value) || 0,
+    trabajadores: parseInt($('ct-trabajadores').value) || null,
     nota: $('ct-nota').value.trim() || (fotoUrl && isNaN(total) ? '⏳ Por transcribir' : null),
     foto_url: fotoUrl
   });
   if (error) { $('ct-err').textContent = 'No se guardó: ' + error.message; return; }
-  $('ct-total').value = ''; $('ct-efectivo').value = ''; $('ct-tarjeta').value = ''; $('ct-nota').value = ''; $('ct-foto').value = '';
+  $('ct-total').value = ''; $('ct-efectivo').value = ''; $('ct-tarjeta').value = ''; $('ct-nota').value = ''; $('ct-foto').value = ''; $('ct-propina').value = ''; $('ct-trabajadores').value = '';
   cargarTodo();
 };
 $('btn-sueldo').onclick = async () => {
