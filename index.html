@@ -135,7 +135,6 @@
       <h3>🍺 CERVECERÍA</h3>
       <div class="linea"><span>Ventas</span><span id="c-ventas">$0</span></div>
       <div class="linea"><span>💳 En tarjeta (terminal)</span><span id="c-terminal">$0</span></div>
-      <div class="linea" id="c-efectivo-linea" style="display:none;"><span>💵 Efectivo esperado</span><span id="c-efectivo">$0</span></div>
       <div class="linea"><span>Gastos</span><span id="c-gastos">$0</span></div>
       <div class="linea"><span>Sueldos</span><span id="c-sueldos">$0</span></div>
       <div class="linea total"><span>Resultado</span><span id="c-resultado">$0</span></div>
@@ -145,12 +144,22 @@
       <h3>🎤 LIVE</h3>
       <div class="linea"><span>Ventas</span><span id="l-ventas">$0</span></div>
       <div class="linea"><span>💳 En tarjeta (terminal)</span><span id="l-terminal">$0</span></div>
-      <div class="linea" id="l-efectivo-linea" style="display:none;"><span>💵 Efectivo esperado</span><span id="l-efectivo">$0</span></div>
       <div class="linea"><span>Gastos</span><span id="l-gastos">$0</span></div>
       <div class="linea"><span>Sueldos</span><span id="l-sueldos">$0</span></div>
       <div class="linea total"><span>Resultado</span><span id="l-resultado">$0</span></div>
       <img class="banda" src="banda_verde_naranja.jpg" alt="">
     </div>
+  </div>
+
+  <div class="card" style="margin-top:14px;" id="card-calc">
+    <h2>💵 CALCULADORA DE EFECTIVO DEL DÍA</h2>
+    <div><label>Día</label><select id="calc-dia"></select></div>
+    <div class="fila" style="margin-top:10px;">
+      <div><label>Recibí caja con</label><input id="calc-recibi" type="number" min="0" step="0.01" placeholder="0"></div>
+      <div><label>Dejo en caja</label><input id="calc-dejo" type="number" min="0" step="0.01" placeholder="0"></div>
+    </div>
+    <button class="btn-gris" id="btn-caja" style="margin-top:10px;">GUARDAR CAJA</button>
+    <div id="calc-body" style="margin-top:12px;"></div>
   </div>
 
   <div class="suc-toggle" style="margin-top:14px;">
@@ -334,15 +343,18 @@ $('btn-salir').onclick = async () => { await sb.auth.signOut(); revisarSesion();
 async function cargarTodo() {
   const { ini, fin, iniS, finS } = rangoSemana();
   $('sem-lbl').textContent = 'Dom ' + ini.getDate() + ' ' + MESES[ini.getMonth()] + ' — Sáb ' + fin.getDate() + ' ' + MESES[fin.getMonth()];
-  const [cortes, sueldos, gastos, trabA, consumos] = await Promise.all([
+  const [cortes, sueldos, gastos, trabA, consumos, caja] = await Promise.all([
     sb.from('cortes_sucursal').select('*').gte('fecha', iniS).lte('fecha', finS).order('fecha', { ascending: false }).order('created_at', { ascending: false }),
     sb.from('sueldos_sucursal').select('*').gte('fecha', iniS).lte('fecha', finS).order('fecha', { ascending: false }).order('created_at', { ascending: false }),
     sb.from('gastos_sucursal').select('*').gte('fecha', iniS).lte('fecha', finS),
     sb.from('trabajadores').select('nombre, ambas'),
-    sb.from('consumos_sucursal').select('*').gte('fecha', iniS).lte('fecha', finS).order('fecha', { ascending: true }).order('created_at', { ascending: true })
+    sb.from('consumos_sucursal').select('*').gte('fecha', iniS).lte('fecha', finS).order('fecha', { ascending: true }).order('created_at', { ascending: true }),
+    sb.from('caja_dia').select('*').gte('fecha', iniS).lte('fecha', finS)
   ]);
   const C = cortes.data || [], S = sueldos.data || [], G = gastos.data || [];
   ULT_CONS = consumos.data || [];
+  ULT_CAJA = caja.data || [];
+  ULT_C = C; ULT_G = G;
   const AMBAS_SET = new Set((trabA.data || []).filter(t => t.ambas && t.nombre).map(t => t.nombre.toUpperCase()));
   ULT_S = S;
   const suma = (arr, suc, campo) => arr.filter(x => x.sucursal === suc).reduce((a, x) => a + Number(x[campo] || 0), 0);
@@ -352,16 +364,7 @@ async function cargarTodo() {
   const tC = suma(C, 'Cervecería', 'terminal'), tL = suma(C, 'Live', 'terminal');
   $('c-ventas').textContent = fmt(vC); $('c-terminal').textContent = fmt(tC); $('c-gastos').textContent = fmt(gC); $('c-sueldos').textContent = fmt(sC); $('c-resultado').textContent = fmt(vC - gC - sC);
   $('l-ventas').textContent = fmt(vL); $('l-terminal').textContent = fmt(tL); $('l-gastos').textContent = fmt(gL); $('l-sueldos').textContent = fmt(sL); $('l-resultado').textContent = fmt(vL - gL - sL);
-  [['Cervecería', 'c'], ['Live', 'l']].forEach(([suc, p]) => {
-    const ult = C.filter(c => c.sucursal === suc && c.terminal != null).sort((a, b) => b.fecha.localeCompare(a.fecha))[0];
-    const lin = $(p + '-efectivo-linea');
-    if (ult) {
-      const gDia = G.filter(g => g.fecha === ult.fecha && g.sucursal === suc && g.tipo !== 'semana').reduce((a, g) => a + Number(g.monto || 0), 0);
-      lin.style.display = '';
-      lin.querySelector('span').textContent = '💵 Efectivo esperado (' + fechaCorta(ult.fecha) + ')';
-      $(p + '-efectivo').textContent = fmt(Number(ult.total || 0) + Number(ult.propina || 0) - Number(ult.terminal || 0) - gDia);
-    } else { lin.style.display = 'none'; }
-  });
+  renderCalc(C, G);
   const tv = vC + vL, tg = gC + gL, ts = sC + sL;
   $('gen-resultado').textContent = fmt(tv - tg - ts);
   $('gen-detalle').textContent = 'Ventas ' + fmt(tv) + ' − Gastos ' + fmt(tg) + ' − Sueldos ' + fmt(ts);
@@ -552,6 +555,50 @@ $('btn-sueldo').onclick = async () => {
 };
 let ULT_S = [];
 let ULT_CONS = [];
+let ULT_CAJA = [];
+let ULT_C = [], ULT_G = [];
+let calcDia = null;
+function renderCalc(C, G) {
+  const dias = diasSemana();
+  const sel = $('calc-dia');
+  const prev = calcDia || sel.value;
+  sel.innerHTML = dias.map(d => '<option value="' + d.fecha + '"' + (d.fecha === prev ? ' selected' : '') + '>' + d.nombre + ' ' + d.num + ' ' + d.mes + '</option>').join('');
+  if (!calcDia || !dias.some(d => d.fecha === calcDia)) {
+    const conCorte = C.map(c => c.fecha).sort().pop();
+    const hoyS = iso(new Date());
+    calcDia = dias.some(d => d.fecha === hoyS) ? hoyS : (conCorte || dias[0].fecha);
+    sel.value = calcDia;
+  }
+  const suc = gridSuc;
+  const cj = ULT_CAJA.find(x => x.sucursal === suc && x.fecha === calcDia);
+  if (document.activeElement !== $('calc-recibi')) $('calc-recibi').value = cj ? Number(cj.recibi || 0) || '' : '';
+  if (document.activeElement !== $('calc-dejo')) $('calc-dejo').value = cj ? Number(cj.dejo || 0) || '' : '';
+  const body = $('calc-body');
+  const corte = C.find(c => c.sucursal === suc && c.fecha === calcDia);
+  if (!corte) { body.innerHTML = '<div class="vacio">Sin corte registrado ese día en ' + suc + '.</div>'; return; }
+  const gCaja = G.filter(g => g.fecha === calcDia && g.sucursal === suc && g.tipo !== 'semana').reduce((a, g) => a + Number(g.monto || 0), 0);
+  const recibi = Number($('calc-recibi').value || 0), dejo = Number($('calc-dejo').value || 0);
+  const L = (t, v, b) => '<div class="linea"><span>' + t + '</span><span' + (b ? ' style="font-weight:800;"' : '') + '>' + v + '</span></div>';
+  let h = L('Corte del día (ventas)', fmt(corte.total)) + L('+ Propinas', fmt(corte.propina));
+  if (corte.terminal == null) {
+    body.innerHTML = h + '<div class="vacio" style="margin-top:8px;">⚠️ Falta el ticket de la terminal de ese día para cerrar la cuenta.</div>';
+    return;
+  }
+  const efDia = Number(corte.total || 0) + Number(corte.propina || 0) - Number(corte.terminal || 0) - gCaja;
+  const consDia = ULT_CONS.filter(x => x.fecha === calcDia && x.sucursal === suc && x.tipo !== 'adelanto').reduce((a, x) => a + Number(x.monto || 0), 0);
+  const adelDia = ULT_CONS.filter(x => x.fecha === calcDia && x.sucursal === suc && x.tipo === 'adelanto').reduce((a, x) => a + Number(x.monto || 0), 0);
+  h += L('− Terminal (tarjeta)', fmt(corte.terminal)) + L('− Gastos de caja del día', fmt(gCaja)) + L('= Efectivo generado en el día', fmt(efDia), 1);
+  h += L('− Consumos de empleados del día', fmt(consDia)) + L('− Adelantos del día', fmt(adelDia));
+  h += L('Recibí caja con', fmt(recibi)) + L('Debe haber en caja', fmt(recibi + efDia - consDia - adelDia), 1) + L('− Dejo en caja', fmt(dejo));
+  h += '<div style="margin-top:10px; font-size:19px; font-weight:800; color:var(--dorado);">💰 TE DEBES LLEVAR: ' + fmt(recibi + efDia - consDia - adelDia - dejo) + '</div>';
+  body.innerHTML = h;
+}
+async function guardarCaja() {
+  const recibi = Number($('calc-recibi').value || 0), dejo = Number($('calc-dejo').value || 0);
+  const { error } = await sb.from('caja_dia').upsert({ sucursal: gridSuc, fecha: calcDia, recibi, dejo }, { onConflict: 'sucursal,fecha' });
+  if (error) { alert('Error al guardar: ' + error.message); return; }
+  cargarTodo();
+}
 let gridSuc = 'Cervecería';
 let gridExtra = [];
 const AREAS = [ { k: 'cocina', label: '🍳 COCINA' }, { k: 'barra', label: '🍸 BARRA' }, { k: 'meseros', label: '🧑‍🍽️ MESEROS' }, { k: 'capitan', label: '⭐ CAPITÁN' }, { k: '', label: 'SIN ÁREA' } ];
@@ -653,6 +700,10 @@ async function toggleDia(chk, nombre, fecha, monto, idExistente, area) {
 $('f-cerv').onclick = () => { gridSuc = 'Cervecería'; $('f-cerv').classList.add('activo'); $('f-live').classList.remove('activo'); $('cn-sucursal').value = 'Cervecería'; cargarTodo(); };
 $('f-live').onclick = () => { gridSuc = 'Live'; $('f-live').classList.add('activo'); $('f-cerv').classList.remove('activo'); $('cn-sucursal').value = 'Live'; cargarTodo(); };
 $('cn-sucursal').onchange = () => llenarTrabajadoresConsumo();
+$('calc-dia').onchange = () => { calcDia = $('calc-dia').value; cargarTodo(); };
+$('btn-caja').onclick = guardarCaja;
+$('calc-recibi').oninput = () => renderCalc(ULT_C, ULT_G);
+$('calc-dejo').oninput = () => renderCalc(ULT_C, ULT_G);
 $('grid-agregar').onclick = async () => {
   const nom = $('grid-nuevo').value.trim().toUpperCase();
   const m = parseFloat($('grid-nuevo-monto').value);
