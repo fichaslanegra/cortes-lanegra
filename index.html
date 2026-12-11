@@ -60,6 +60,15 @@
   .trab-row input[type="checkbox"] { width: 24px; height: 24px; accent-color: #ffd75e; flex: none; }
   .trab-row .nom { flex: 1; font-weight: 700; font-size: 15px; }
   .trab-row input[type="number"] { width: 110px; flex: none; }
+  .grid { width: 100%; border-collapse: collapse; }
+  .grid th, .grid td { text-align: center; padding: 6px 2px; border-bottom: 1px solid #2c2c33; font-size: 13px; }
+  .grid th { color: #ffd75e; font-size: 12px; }
+  .grid td.nom, .grid th.nom { text-align: left; font-weight: 700; font-size: 13.5px; }
+  .grid input[type="checkbox"] { width: 23px; height: 23px; accent-color: #ffd75e; }
+  .grid .sueldo-dia { display: block; font-size: 10.5px; color: #999; font-weight: 400; }
+  .suc-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+  .suc-toggle button { margin: 0; background: #2c2c33; color: #eee; }
+  .suc-toggle button.activo { background: #ffd75e; color: #111; }
 </style>
 </head>
 <body>
@@ -124,7 +133,21 @@
     </div>
   </div>
 
-  <div class="card" style="margin-top:14px;" id="card-corte">
+  <div class="card" style="margin-top:14px;" id="card-grid">
+    <h2>🗓️ QUIÉN TRABAJÓ EN LA SEMANA</h2>
+    <div class="suc-toggle">
+      <button id="grid-cerv" class="activo">CERVECERÍA</button>
+      <button id="grid-live">LIVE</button>
+    </div>
+    <div id="grid-tabla"><p class="vacio">Cargando…</p></div>
+    <div class="row2" style="margin-top:12px;">
+      <div><input id="grid-nuevo" type="text" placeholder="Trabajador nuevo"></div>
+      <div><input id="grid-nuevo-monto" type="number" inputmode="decimal" placeholder="Sueldo por día"></div>
+    </div>
+    <button id="grid-agregar" class="sec">➕ AGREGAR A LA LISTA</button>
+  </div>
+
+  <div class="card" id="card-corte">
     <div class="desp-head" onclick="toggleDesp('card-corte')">
       <h2>➕ REGISTRAR CORTE DEL DÍA</h2><span class="desp-flecha">▼</span>
     </div>
@@ -263,6 +286,7 @@ async function cargarTodo() {
     sb.from('gastos_sucursal').select('*').gte('fecha', iniS).lte('fecha', finS)
   ]);
   const C = cortes.data || [], S = sueldos.data || [], G = gastos.data || [];
+  ULT_S = S;
   const suma = (arr, suc, campo) => arr.filter(x => x.sucursal === suc).reduce((a, x) => a + Number(x[campo] || 0), 0);
   const vC = suma(C, 'Cervecería', 'total'), vL = suma(C, 'Live', 'total');
   const gC = suma(G, 'Cervecería', 'monto'), gL = suma(G, 'Live', 'monto');
@@ -331,6 +355,7 @@ async function cargarTodo() {
     '<div class="detalle">' + (s.nombre || '') + (s.nota ? ' · ' + s.nota : '') + '</div>' +
     '</div><button class="del" onclick="borrarSueldo(' + s.id + ')">✕</button></div>').join('')
     : '<p class="vacio">Sin sueldos registrados esta semana.</p>';
+  renderGrid();
   cargarRoster();
 }
 
@@ -380,6 +405,55 @@ $('btn-sueldo').onclick = async () => {
   $('su-nombre').value = ''; $('su-monto').value = '';
   cargarTodo();
 };
+let ULT_S = [];
+let gridSuc = 'Cervecería';
+let gridExtra = [];
+function renderGrid() {
+  const tabla = $('grid-tabla');
+  if (!tabla) return;
+  const { ini } = rangoSemana();
+  const dias = [];
+  for (let i = 0; i < 7; i++) { const d = new Date(ini); d.setDate(d.getDate() + i); dias.push(d); }
+  const letras = ['DO', 'LU', 'MA', 'MI', 'JU', 'VI', 'SA'];
+  const nombres = {};
+  ROSTER.filter(r => r.sucursal === gridSuc).forEach(r => { nombres[r.nombre] = r.monto; });
+  gridExtra.filter(r => r.sucursal === gridSuc).forEach(r => { if (!(r.nombre in nombres)) nombres[r.nombre] = r.monto; });
+  ULT_S.filter(s => s.sucursal === gridSuc && s.nombre).forEach(s => { if (!((s.nombre.toUpperCase()) in nombres)) nombres[s.nombre.toUpperCase()] = Number(s.monto) || 0; });
+  const lista = Object.keys(nombres).sort();
+  let html = '<table class="grid"><tr><th class="nom">Trabajador</th>' + dias.map((d, i) => '<th>' + letras[i] + '<br>' + d.getDate() + '</th>').join('') + '</tr>';
+  if (!lista.length) html += '<tr><td colspan="8" class="vacio">Sin trabajadores en esta sucursal todavía.</td></tr>';
+  lista.forEach(nom => {
+    html += '<tr><td class="nom">' + nom + '<span class="sueldo-dia">$' + nombres[nom] + ' / día</span></td>';
+    dias.forEach(d => {
+      const f = ymd(d);
+      const row = ULT_S.find(s => s.sucursal === gridSuc && (s.nombre || '').toUpperCase() === nom && s.fecha === f);
+      html += '<td><input type="checkbox" ' + (row ? 'checked' : '') + ' onchange="toggleDia(this, \'' + nom.replace(/'/g, "") + '\', \'' + f + '\', ' + nombres[nom] + ', ' + (row ? row.id : 'null') + ')"></td>';
+    });
+    html += '</tr>';
+  });
+  html += '</table>';
+  tabla.innerHTML = html;
+}
+async function toggleDia(chk, nombre, fecha, monto, idExistente) {
+  if (chk.checked) {
+    const { error } = await sb.from('sueldos_sucursal').insert({ sucursal: gridSuc, fecha, nombre, monto });
+    if (error) { alert('No se guardó: ' + error.message); chk.checked = false; return; }
+  } else {
+    if (idExistente) await sb.from('sueldos_sucursal').delete().eq('id', idExistente);
+  }
+  cargarTodo();
+}
+$('grid-cerv').onclick = () => { gridSuc = 'Cervecería'; $('grid-cerv').classList.add('activo'); $('grid-live').classList.remove('activo'); renderGrid(); };
+$('grid-live').onclick = () => { gridSuc = 'Live'; $('grid-live').classList.add('activo'); $('grid-cerv').classList.remove('activo'); renderGrid(); };
+$('grid-agregar').onclick = () => {
+  const nom = $('grid-nuevo').value.trim().toUpperCase();
+  const m = parseFloat($('grid-nuevo-monto').value);
+  if (!nom || isNaN(m)) { alert('Escribe el nombre y el sueldo por día.'); return; }
+  gridExtra.push({ nombre: nom, sucursal: gridSuc, monto: m });
+  $('grid-nuevo').value = ''; $('grid-nuevo-monto').value = '';
+  renderGrid();
+};
+
 let ROSTER = [];
 async function cargarRoster() {
   const { data } = await sb.from('sueldos_sucursal').select('nombre, sucursal, monto, created_at').order('created_at', { ascending: false }).limit(500);
@@ -391,6 +465,7 @@ async function cargarRoster() {
   });
   ROSTER = Object.values(vistos).sort((a, b) => a.nombre.localeCompare(b.nombre));
   renderRoster();
+  renderGrid();
 }
 function renderRoster() {
   const suc = $('su-sucursal').value;
