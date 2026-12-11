@@ -69,6 +69,7 @@
   .suc-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
   .suc-toggle button { margin: 0; background: #2c2c33; color: #eee; }
   .suc-toggle button.activo { background: #ffd75e; color: #111; }
+  .mini { width: auto; margin: 0 0 0 6px; padding: 3px 10px; font-size: 12px; background: #2c2c33; color: #ffd75e; border-radius: 20px; }
 </style>
 </head>
 <body>
@@ -311,12 +312,13 @@ async function cargarTodo() {
     : '<p class="vacio">Sin cortes registrados esta semana.</p>';
 
   const porPersona = {};
-  const diaDe = (p, fecha) => { if (!p.porDia[fecha]) p.porDia[fecha] = { sueldo: 0, propina: 0 }; return p.porDia[fecha]; };
+  const diaDe = (p, fecha) => { if (!p.porDia[fecha]) p.porDia[fecha] = { sueldo: 0, extra: 0, propina: 0 }; return p.porDia[fecha]; };
   S.forEach(s => {
     const nombre = (s.nombre || 'SIN NOMBRE').toUpperCase();
     const k = nombre + '|' + s.sucursal;
     if (!porPersona[k]) porPersona[k] = { nombre, sucursal: s.sucursal, porDia: {} };
-    diaDe(porPersona[k], s.fecha).sueldo += Number(s.monto || 0);
+    if ((s.nota || '').toLowerCase().startsWith('extra')) diaDe(porPersona[k], s.fecha).extra += Number(s.monto || 0);
+    else diaDe(porPersona[k], s.fecha).sueldo += Number(s.monto || 0);
   });
   C.forEach(c => {
     const prop = Number(c.propina || 0);
@@ -337,8 +339,8 @@ async function cargarTodo() {
     let totS = 0, totP = 0;
     const lineas = fechas.map(f => {
       const d = p.porDia[f];
-      totS += d.sueldo; totP += d.propina;
-      return '<div class="linea"><span>' + fechaBonita(f) + '</span><span>Sueldo ' + fmt(d.sueldo) + (d.propina ? ' + Propina ' + fmt(d.propina) : '') + ' = <b>' + fmt(d.sueldo + d.propina) + '</b></span></div>';
+      totS += d.sueldo + d.extra; totP += d.propina;
+      return '<div class="linea"><span>' + fechaBonita(f) + '</span><span>Sueldo ' + fmt(d.sueldo) + (d.extra ? ' + Extra ' + fmt(d.extra) : '') + (d.propina ? ' + Propina ' + fmt(d.propina) : '') + ' = <b>' + fmt(d.sueldo + d.extra + d.propina) + '</b> <button class="mini" onclick="agregarExtra(\'' + p.nombre.replace(/'/g, '') + '\', \'' + p.sucursal + '\', \'' + f + '\')">➕ Extra</button></span></div>';
     }).join('');
     return '<div class="suc-card ' + (p.sucursal === 'Live' ? 'live' : 'cerv') + '" style="margin-bottom:10px;">' +
       '<h3>' + p.nombre + ' <span class="chip ' + (p.sucursal === 'Live' ? 'live' : 'cerv') + '">' + p.sucursal.toUpperCase() + '</span></h3>' +
@@ -493,6 +495,18 @@ $('btn-marcar').onclick = async () => {
   if (error) { $('su-err').textContent = 'No se guardó: ' + error.message; return; }
   cargarTodo();
 };
+
+async function agregarExtra(nombre, sucursal, fecha) {
+  const resp = prompt('¿Cuánto extra para ' + nombre + ' el ' + fecha + '?');
+  if (resp === null) return;
+  const m = parseFloat(resp);
+  if (isNaN(m) || m <= 0) { alert('Escribe un monto válido.'); return; }
+  const concepto = prompt('¿Por qué concepto? (opcional: horas extra, apoyo, etc.)') || '';
+  const nota = concepto.trim() ? 'Extra: ' + concepto.trim() : 'Extra';
+  const { error } = await sb.from('sueldos_sucursal').insert({ sucursal, fecha, nombre, monto: m, nota });
+  if (error) { alert('No se guardó: ' + error.message); return; }
+  cargarTodo();
+}
 
 async function borrarCorte(id) { if (!confirm('¿Borrar este corte?')) return; await sb.from('cortes_sucursal').delete().eq('id', id); cargarTodo(); }
 async function borrarSueldo(id) { if (!confirm('¿Borrar este sueldo?')) return; await sb.from('sueldos_sucursal').delete().eq('id', id); cargarTodo(); }
