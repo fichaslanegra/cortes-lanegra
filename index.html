@@ -63,6 +63,8 @@
   .grid { width: 100%; border-collapse: collapse; }
   .grid th, .grid td { text-align: center; padding: 6px 2px; border-bottom: 1px solid #2c2c33; font-size: 13px; }
   .grid td + td, .grid th + th { border-left: 1px solid #3a3a44; }
+  .grid td.hoy, .grid th.hoy { background: rgba(255, 215, 94, .13); }
+  .grid th.hoy { color: #ffd75e; font-size: 13px; }
   .grid th { color: #ffd75e; font-size: 12px; }
   .grid td.nom, .grid th.nom { text-align: left; font-weight: 700; font-size: 13.5px; }
   .grid input[type="checkbox"] { width: 23px; height: 23px; accent-color: #ffd75e; }
@@ -441,13 +443,14 @@ function renderGrid() {
   for (let i = 0; i < 7; i++) { const d = new Date(ini); d.setDate(d.getDate() + i); dias.push(d); }
   const letras = ['DO', 'LU', 'MA', 'MI', 'JU', 'VI', 'SA'];
   const datos = datosGrid();
+  const hoyS = ymd(new Date());
   const lista = Object.keys(datos).sort((a, b) => (areaOrden(datos[a].area) - areaOrden(datos[b].area)) || a.localeCompare(b));
-  let html = '<table class="grid"><tr><th class="nom">Trabajador</th>' + dias.map((d, i) => '<th>' + letras[i] + '<br>' + d.getDate() + '</th>').join('') + '</tr>';
+  let html = '<table class="grid"><tr><th class="nom">Trabajador</th>' + dias.map((d, i) => '<th' + (ymd(d) === hoyS ? ' class="hoy"' : '') + '>' + letras[i] + '<br>' + d.getDate() + '</th>').join('') + '</tr>';
   if (!lista.length) html += '<tr><td colspan="8" class="vacio">Sin trabajadores en esta sucursal todavía.</td></tr>';
   let ultArea = null;
   lista.forEach(nom => {
     const info = datos[nom];
-    if (info.area !== ultArea) { ultArea = info.area; html += '<tr class="area-row"><td>' + areaLabel(info.area) + '</td>' + '<td></td>'.repeat(7) + '</tr>'; }
+    if (info.area !== ultArea) { ultArea = info.area; html += '<tr class="area-row"><td>' + areaLabel(info.area) + '</td>' + dias.map(d => '<td' + (ymd(d) === hoyS ? ' class="hoy"' : '') + '></td>').join('') + '</tr>'; }
     const nomEsc = nom.replace(/'/g, '');
     const sel = '<select class="area-sel" onchange="setArea(\'' + nomEsc + '\', this.value)">' +
       '<option value=""' + (info.area === '' ? ' selected' : '') + '>🏷️</option>' +
@@ -459,7 +462,7 @@ function renderGrid() {
     dias.forEach(d => {
       const f = ymd(d);
       const row = ULT_S.find(s => s.sucursal === gridSuc && (s.nombre || '').toUpperCase() === nom && s.fecha === f && !(s.nota || '').toLowerCase().startsWith('extra'));
-      html += '<td><input type="checkbox" ' + (row ? 'checked' : '') + ' onchange="toggleDia(this, \'' + nomEsc + '\', \'' + f + '\', ' + info.monto + ', ' + (row ? row.id : 'null') + ', \'' + info.area + '\')"></td>';
+      html += '<td' + (f === hoyS ? ' class="hoy"' : '') + '><input type="checkbox" ' + (row ? 'checked' : '') + ' onchange="toggleDia(this, \'' + nomEsc + '\', \'' + f + '\', ' + info.monto + ', ' + (row ? row.id : 'null') + ', \'' + info.area + '\')"></td>';
     });
     html += '</tr>';
   });
