@@ -135,6 +135,7 @@
       <h3>🍺 CERVECERÍA</h3>
       <div class="linea"><span>Ventas</span><span id="c-ventas">$0</span></div>
       <div class="linea"><span>💳 En tarjeta (terminal)</span><span id="c-terminal">$0</span></div>
+      <div class="linea" id="c-efectivo-linea" style="display:none;"><span>💵 Efectivo esperado</span><span id="c-efectivo">$0</span></div>
       <div class="linea"><span>Gastos</span><span id="c-gastos">$0</span></div>
       <div class="linea"><span>Sueldos</span><span id="c-sueldos">$0</span></div>
       <div class="linea total"><span>Resultado</span><span id="c-resultado">$0</span></div>
@@ -144,6 +145,7 @@
       <h3>🎤 LIVE</h3>
       <div class="linea"><span>Ventas</span><span id="l-ventas">$0</span></div>
       <div class="linea"><span>💳 En tarjeta (terminal)</span><span id="l-terminal">$0</span></div>
+      <div class="linea" id="l-efectivo-linea" style="display:none;"><span>💵 Efectivo esperado</span><span id="l-efectivo">$0</span></div>
       <div class="linea"><span>Gastos</span><span id="l-gastos">$0</span></div>
       <div class="linea"><span>Sueldos</span><span id="l-sueldos">$0</span></div>
       <div class="linea total"><span>Resultado</span><span id="l-resultado">$0</span></div>
@@ -350,6 +352,16 @@ async function cargarTodo() {
   const tC = suma(C, 'Cervecería', 'terminal'), tL = suma(C, 'Live', 'terminal');
   $('c-ventas').textContent = fmt(vC); $('c-terminal').textContent = fmt(tC); $('c-gastos').textContent = fmt(gC); $('c-sueldos').textContent = fmt(sC); $('c-resultado').textContent = fmt(vC - gC - sC);
   $('l-ventas').textContent = fmt(vL); $('l-terminal').textContent = fmt(tL); $('l-gastos').textContent = fmt(gL); $('l-sueldos').textContent = fmt(sL); $('l-resultado').textContent = fmt(vL - gL - sL);
+  [['Cervecería', 'c'], ['Live', 'l']].forEach(([suc, p]) => {
+    const ult = C.filter(c => c.sucursal === suc && c.terminal != null).sort((a, b) => b.fecha.localeCompare(a.fecha))[0];
+    const lin = $(p + '-efectivo-linea');
+    if (ult) {
+      const gDia = G.filter(g => g.fecha === ult.fecha && g.sucursal === suc && g.tipo !== 'semana').reduce((a, g) => a + Number(g.monto || 0), 0);
+      lin.style.display = '';
+      lin.querySelector('span').textContent = '💵 Efectivo esperado (' + fechaCorta(ult.fecha) + ')';
+      $(p + '-efectivo').textContent = fmt(Number(ult.total || 0) + Number(ult.propina || 0) - Number(ult.terminal || 0) - gDia);
+    } else { lin.style.display = 'none'; }
+  });
   const tv = vC + vL, tg = gC + gL, ts = sC + sL;
   $('gen-resultado').textContent = fmt(tv - tg - ts);
   $('gen-detalle').textContent = 'Ventas ' + fmt(tv) + ' − Gastos ' + fmt(tg) + ' − Sueldos ' + fmt(ts);
