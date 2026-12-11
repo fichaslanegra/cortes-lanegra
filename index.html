@@ -71,7 +71,7 @@
   .suc-toggle button.activo { background: #ffd75e; color: #111; }
   .mini { width: auto; margin: 0 0 0 6px; padding: 3px 10px; font-size: 12px; background: #2c2c33; color: #ffd75e; border-radius: 20px; }
   .area-row td { background: #1d1d22; color: #ffd75e; font-weight: 800; text-align: left !important; letter-spacing: 1px; font-size: 12.5px; }
-  .area-sel { width: auto; display: block; padding: 3px 6px; font-size: 12px; margin-top: 4px; background: #141417; }
+  .area-sel { width: auto; display: inline-block; padding: 1px 3px; font-size: 13px; margin: 0 0 0 6px; background: #1d1d22; border: 1px solid #2c2c33; border-radius: 8px; vertical-align: middle; }
   .area-head { color: #ffd75e; font-weight: 800; letter-spacing: 1px; margin: 16px 0 8px; font-size: 14px; }
   .area-head-mini { color: #ffd75e; font-weight: 800; letter-spacing: 1px; font-size: 12px; margin: 10px 0 6px; }
 </style>
@@ -451,11 +451,11 @@ function renderGrid() {
     if (info.area !== ultArea) { ultArea = info.area; html += '<tr class="area-row"><td colspan="8">' + areaLabel(info.area) + '</td></tr>'; }
     const nomEsc = nom.replace(/'/g, '');
     const sel = '<select class="area-sel" onchange="setArea(\'' + nomEsc + '\', this.value)">' +
-      '<option value=""' + (info.area === '' ? ' selected' : '') + '>Área…</option>' +
-      '<option value="cocina"' + (info.area === 'cocina' ? ' selected' : '') + '>Cocina</option>' +
-      '<option value="barra"' + (info.area === 'barra' ? ' selected' : '') + '>Barra</option>' +
-      '<option value="meseros"' + (info.area === 'meseros' ? ' selected' : '') + '>Meseros</option></select>';
-    html += '<tr><td class="nom">' + nom + '<span class="sueldo-dia">$' + info.monto + ' / día</span>' + sel + '</td>';
+      '<option value=""' + (info.area === '' ? ' selected' : '') + '>🏷️</option>' +
+      '<option value="cocina"' + (info.area === 'cocina' ? ' selected' : '') + '>🍳 Cocina</option>' +
+      '<option value="barra"' + (info.area === 'barra' ? ' selected' : '') + '>🍸 Barra</option>' +
+      '<option value="meseros"' + (info.area === 'meseros' ? ' selected' : '') + '>🍽️ Meseros</option></select>';
+    html += '<tr><td class="nom">' + nom + '<span class="sueldo-dia">$' + info.monto + ' / día ' + sel + '</span></td>';
     dias.forEach(d => {
       const f = ymd(d);
       const row = ULT_S.find(s => s.sucursal === gridSuc && (s.nombre || '').toUpperCase() === nom && s.fecha === f && !(s.nota || '').toLowerCase().startsWith('extra'));
