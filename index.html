@@ -74,6 +74,7 @@
   .area-sel { width: auto; display: inline-block; padding: 1px 3px; font-size: 13px; margin: 0 0 0 6px; background: #1d1d22; border: 1px solid #2c2c33; border-radius: 8px; vertical-align: middle; }
   .area-head { color: #ffd75e; font-weight: 800; letter-spacing: 1px; margin: 16px 0 8px; font-size: 14px; }
   .area-head-mini { color: #ffd75e; font-weight: 800; letter-spacing: 1px; font-size: 12px; margin: 10px 0 6px; }
+  .del-mini { color: #ff7b7b; margin-left: 2px; }
   .ambas-btn { opacity: .4; margin-left: 2px; }
   .ambas-btn.on { opacity: 1; background: #ffd75e; color: #111; font-weight: 800; }
 </style>
@@ -218,10 +219,6 @@
     <div id="totales-persona"><p class="vacio">Cargando…</p></div>
   </div>
 
-  <div class="card">
-    <h2>💵 SUELDOS DE LA SEMANA</h2>
-    <div id="lista-sueldos"><p class="vacio">Cargando…</p></div>
-  </div>
 </div>
 
 <script>
@@ -321,14 +318,14 @@ async function cargarTodo() {
 
   const porPersona = {};
   const claveP = (nombre, sucursal) => AMBAS_SET.has(nombre) ? nombre + '|AMBAS' : nombre + '|' + sucursal;
-  const diaDe = (p, clave, fecha, sucursal) => { if (!p.porDia[clave]) p.porDia[clave] = { sueldo: 0, extra: 0, propina: 0, fecha, sucursal }; return p.porDia[clave]; };
+  const diaDe = (p, clave, fecha, sucursal) => { if (!p.porDia[clave]) p.porDia[clave] = { sueldo: 0, extra: 0, propina: 0, fecha, sucursal, extraIds: [] }; return p.porDia[clave]; };
   S.forEach(s => {
     const nombre = (s.nombre || 'SIN NOMBRE').toUpperCase();
     const k = claveP(nombre, s.sucursal);
     if (!porPersona[k]) porPersona[k] = { nombre, sucursal: AMBAS_SET.has(nombre) ? 'AMBAS' : s.sucursal, porDia: {}, area: '' };
     if (!porPersona[k].area && s.area) porPersona[k].area = s.area;
     const clave = AMBAS_SET.has(nombre) ? s.fecha + '|' + s.sucursal : s.fecha;
-    if ((s.nota || '').toLowerCase().startsWith('extra')) diaDe(porPersona[k], clave, s.fecha, s.sucursal).extra += Number(s.monto || 0);
+    if ((s.nota || '').toLowerCase().startsWith('extra')) { const dd = diaDe(porPersona[k], clave, s.fecha, s.sucursal); dd.extra += Number(s.monto || 0); dd.extraIds.push(s.id); }
     else diaDe(porPersona[k], clave, s.fecha, s.sucursal).sueldo += Number(s.monto || 0);
   });
   C.forEach(c => {
@@ -356,7 +353,7 @@ async function cargarTodo() {
       const d = p.porDia[f];
       totS += d.sueldo + d.extra; totP += d.propina;
       const etiq = fechaBonita(d.fecha) + (p.sucursal === 'AMBAS' ? ' · ' + (d.sucursal === 'Live' ? 'Live' : 'Cervecería') : '');
-      return '<div class="linea"><span>' + etiq + '</span><span>Sueldo ' + fmt(d.sueldo) + (d.extra ? ' + Extra ' + fmt(d.extra) : '') + (d.propina ? ' + Propina ' + fmt(d.propina) : '') + ' = <b>' + fmt(d.sueldo + d.extra + d.propina) + '</b> <button class="mini" onclick="agregarExtra(\'' + p.nombre.replace(/'/g, '') + '\', \'' + d.sucursal + '\', \'' + d.fecha + '\')">➕ Extra</button></span></div>';
+      return '<div class="linea"><span>' + etiq + '</span><span>Sueldo ' + fmt(d.sueldo) + (d.extra ? ' + Extra ' + fmt(d.extra) + ' <button class="mini del-mini" onclick="borrarExtras([' + d.extraIds.join(',') + '])">✕</button>' : '') + (d.propina ? ' + Propina ' + fmt(d.propina) : '') + ' = <b>' + fmt(d.sueldo + d.extra + d.propina) + '</b> <button class="mini" onclick="agregarExtra(\'' + p.nombre.replace(/'/g, '') + '\', \'' + d.sucursal + '\', \'' + d.fecha + '\')">➕ Extra</button></span></div>';
     }).join('');
     const ak = areaKey(p.area);
     let head = '';
@@ -368,14 +365,6 @@ async function cargarTodo() {
   }).join('')
     : '<p class="vacio">Sin sueldos esta semana.</p>';
 
-  $('lista-sueldos').innerHTML = S.length ? S.map(s =>
-    '<div class="item"><div class="info">' +
-    '<span class="fecha">' + fechaBonita(s.fecha) + '</span>' +
-    '<span class="chip ' + (s.sucursal === 'Live' ? 'live' : 'cerv') + '">' + s.sucursal.toUpperCase() + '</span>' +
-    '<div class="monto">' + fmt(s.monto) + '</div>' +
-    '<div class="detalle">' + (s.nombre || '') + (s.nota ? ' · ' + s.nota : '') + '</div>' +
-    '</div><button class="del" onclick="borrarSueldo(' + s.id + ')">✕</button></div>').join('')
-    : '<p class="vacio">Sin sueldos registrados esta semana.</p>';
   renderGrid();
   cargarRoster();
 }
@@ -579,6 +568,13 @@ $('btn-marcar').onclick = async () => {
   if (error) { $('su-err').textContent = 'No se guardó: ' + error.message; return; }
   cargarTodo();
 };
+
+async function borrarExtras(ids) {
+  if (!ids || !ids.length) return;
+  if (!confirm('¿Borrar el pago extra de este día?')) return;
+  await sb.from('sueldos_sucursal').delete().in('id', ids);
+  cargarTodo();
+}
 
 async function agregarExtra(nombre, sucursal, fecha) {
   const resp = prompt('¿Cuánto extra para ' + nombre + ' el ' + fecha + '?');
