@@ -151,12 +151,13 @@
     </div>
   </div>
 
+  <div class="suc-toggle" style="margin-top:14px;">
+    <button id="f-cerv" class="activo">🍺 CERVECERÍA</button>
+    <button id="f-live">🎤 LIVE</button>
+  </div>
+
   <div class="card" style="margin-top:14px;" id="card-grid">
     <h2>🗓️ QUIÉN TRABAJÓ EN LA SEMANA</h2>
-    <div class="suc-toggle">
-      <button id="grid-cerv" class="activo">CERVECERÍA</button>
-      <button id="grid-live">LIVE</button>
-    </div>
     <div id="grid-tabla"><p class="vacio">Cargando…</p></div>
     <div class="row2" style="margin-top:12px;">
       <div><input id="grid-nuevo" type="text" placeholder="Trabajador nuevo"></div>
@@ -354,7 +355,8 @@ async function cargarTodo() {
   $('gen-resultado').textContent = fmt(tv - tg - ts);
   $('gen-detalle').textContent = 'Ventas ' + fmt(tv) + ' − Gastos ' + fmt(tg) + ' − Sueldos ' + fmt(ts);
 
-  $('lista-cortes').innerHTML = C.length ? C.map(c =>
+  const CF = C.filter(c => c.sucursal === gridSuc);
+  $('lista-cortes').innerHTML = CF.length ? CF.map(c =>
     '<div class="item">' +
     (c.foto_url ? '<a href="' + c.foto_url + '" target="_blank"><img class="foto-thumb" src="' + c.foto_url + '" alt="foto corte"></a>' : '') +
     '<div class="info">' +
@@ -366,7 +368,7 @@ async function cargarTodo() {
     (Number(c.propina) > 0 ? '<div class="detalle">💰 Propina ' + fmt(c.propina) + (c.trabajadores ? ' ÷ ' + c.trabajadores + ' trabajadores = <b>' + fmt(Number(c.propina) / Number(c.trabajadores)) + ' c/u</b>' : ' · (falta # de trabajadores)') + '</div>' : '') +
     (c.terminal != null && Number(c.terminal) > 0 ? '<div class="detalle">💳 Terminal ' + fmt(c.terminal) + '</div>' : '') +
     '</div><button class="del" onclick="borrarCorte(' + c.id + ')">✕</button></div>').join('')
-    : '<p class="vacio">Sin cortes registrados esta semana.</p>';
+    : '<p class="vacio">Sin cortes de ' + gridSuc + ' esta semana.</p>';
 
   const porPersona = {};
   const claveP = (nombre, sucursal) => AMBAS_SET.has(nombre) ? nombre + '|AMBAS' : nombre + '|' + sucursal;
@@ -396,7 +398,7 @@ async function cargarTodo() {
       }
     });
   });
-  const listaP = Object.values(porPersona).sort((a, b) => (areaOrden(a.area) - areaOrden(b.area)) || a.nombre.localeCompare(b.nombre));
+  const listaP = Object.values(porPersona).filter(p => p.sucursal === gridSuc || p.sucursal === 'AMBAS').sort((a, b) => (areaOrden(a.area) - areaOrden(b.area)) || a.nombre.localeCompare(b.nombre));
   let ultAreaP = null;
   $('totales-persona').innerHTML = listaP.length ? listaP.map(p => {
     const fechas = Object.keys(p.porDia).sort();
@@ -430,9 +432,10 @@ function renderConsumos() {
   const cont = $('lista-consumos');
   const nombres = [...new Set([...ROSTER.map(r => r.nombre), ...ULT_S.map(s => (s.nombre || '').toUpperCase())])].sort();
   $('cn-nombres').innerHTML = nombres.map(n => '<option value="' + n + '">').join('');
-  if (!ULT_CONS.length) { cont.innerHTML = '<p class="vacio">Sin consumos registrados esta semana.</p>'; return; }
+  const listaCons = ULT_CONS.filter(x => x.sucursal === gridSuc);
+  if (!listaCons.length) { cont.innerHTML = '<p class="vacio">Sin consumos ni adelantos de ' + gridSuc + ' esta semana.</p>'; return; }
   const grupos = {};
-  ULT_CONS.forEach(x => {
+  listaCons.forEach(x => {
     const k = (x.nombre || '').toUpperCase() + '|' + x.sucursal;
     if (!grupos[k]) grupos[k] = { nombre: (x.nombre || '').toUpperCase(), sucursal: x.sucursal, total: 0, items: [] };
     grupos[k].total += Number(x.monto || 0);
@@ -626,8 +629,8 @@ async function toggleDia(chk, nombre, fecha, monto, idExistente, area) {
   }
   cargarTodo();
 }
-$('grid-cerv').onclick = () => { gridSuc = 'Cervecería'; $('grid-cerv').classList.add('activo'); $('grid-live').classList.remove('activo'); renderGrid(); };
-$('grid-live').onclick = () => { gridSuc = 'Live'; $('grid-live').classList.add('activo'); $('grid-cerv').classList.remove('activo'); renderGrid(); };
+$('f-cerv').onclick = () => { gridSuc = 'Cervecería'; $('f-cerv').classList.add('activo'); $('f-live').classList.remove('activo'); cargarTodo(); };
+$('f-live').onclick = () => { gridSuc = 'Live'; $('f-live').classList.add('activo'); $('f-cerv').classList.remove('activo'); cargarTodo(); };
 $('grid-agregar').onclick = async () => {
   const nom = $('grid-nuevo').value.trim().toUpperCase();
   const m = parseFloat($('grid-nuevo-monto').value);
