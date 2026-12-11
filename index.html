@@ -73,8 +73,9 @@
   .suc-toggle button { margin: 0; background: #2c2c33; color: #eee; }
   .suc-toggle button.activo { background: #ffd75e; color: #111; }
   .mini { width: auto; margin: 0 0 0 6px; padding: 3px 10px; font-size: 12px; background: #2c2c33; color: #ffd75e; border-radius: 20px; }
-  .area-row td { background: #1d1d22; color: #ffd75e; font-weight: 800; text-align: left !important; letter-spacing: 1px; font-size: 12.5px; }
-  .area-sel { width: auto; display: inline-block; padding: 1px 3px; font-size: 13px; margin: 0 0 0 6px; background: #1d1d22; border: 1px solid #2c2c33; border-radius: 8px; vertical-align: middle; }
+  .area-row td { background: #1d1d22; color: #ffd75e; font-weight: 800; text-align: left !important; letter-spacing: 1px; font-size: 12.5px; border-top: 2px solid #ffd75e; }
+  .area-row.primera td { border-top: none; }
+  .area-sel { width: 48px; display: inline-block; padding: 1px 3px; font-size: 14px; margin: 0 0 0 6px; background: #1d1d22; border: 1px solid #2c2c33; border-radius: 8px; vertical-align: middle; text-align: center; }
   .area-head { color: #ffd75e; font-weight: 800; letter-spacing: 1px; margin: 16px 0 8px; font-size: 14px; }
   .area-head-mini { color: #ffd75e; font-weight: 800; letter-spacing: 1px; font-size: 12px; margin: 10px 0 6px; }
   .del-mini { color: #ff7b7b; margin-left: 2px; }
@@ -448,15 +449,16 @@ function renderGrid() {
   let html = '<table class="grid"><tr><th class="nom">Trabajador</th>' + dias.map((d, i) => '<th' + (ymd(d) === hoyS ? ' class="hoy"' : '') + '>' + letras[i] + '<br>' + d.getDate() + '</th>').join('') + '</tr>';
   if (!lista.length) html += '<tr><td colspan="8" class="vacio">Sin trabajadores en esta sucursal todavía.</td></tr>';
   let ultArea = null;
+  let grupos = 0;
   lista.forEach(nom => {
     const info = datos[nom];
-    if (info.area !== ultArea) { ultArea = info.area; html += '<tr class="area-row"><td>' + areaLabel(info.area) + '</td>' + dias.map(d => '<td' + (ymd(d) === hoyS ? ' class="hoy"' : '') + '></td>').join('') + '</tr>'; }
+    if (info.area !== ultArea) { ultArea = info.area; grupos++; html += '<tr class="area-row' + (grupos === 1 ? ' primera' : '') + '"><td>' + areaLabel(info.area) + '</td>' + dias.map(d => '<td' + (ymd(d) === hoyS ? ' class="hoy"' : '') + '></td>').join('') + '</tr>'; }
     const nomEsc = nom.replace(/'/g, '');
     const sel = '<select class="area-sel" onchange="setArea(\'' + nomEsc + '\', this.value)">' +
       '<option value=""' + (info.area === '' ? ' selected' : '') + '>🏷️</option>' +
-      '<option value="cocina"' + (info.area === 'cocina' ? ' selected' : '') + '>🍳 Cocina</option>' +
-      '<option value="barra"' + (info.area === 'barra' ? ' selected' : '') + '>🍸 Barra</option>' +
-      '<option value="meseros"' + (info.area === 'meseros' ? ' selected' : '') + '>🍽️ Meseros</option></select>';
+      '<option value="cocina"' + (info.area === 'cocina' ? ' selected' : '') + '>🍳</option>' +
+      '<option value="barra"' + (info.area === 'barra' ? ' selected' : '') + '>🍸</option>' +
+      '<option value="meseros"' + (info.area === 'meseros' ? ' selected' : '') + '>🍽️</option></select>';
     const btnAmbas = '<button class="mini ambas-btn' + (info.ambas ? ' on' : '') + '" title="Trabaja en las dos sucursales" onclick="toggleAmbas(\'' + nomEsc + '\')">⇄</button>';
     html += '<tr><td class="nom">' + nom + '<span class="sueldo-dia">$' + info.monto + ' / día ' + sel + ' ' + btnAmbas + '</span></td>';
     dias.forEach(d => {
