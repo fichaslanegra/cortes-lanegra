@@ -134,6 +134,7 @@
     <div class="suc-card cerv">
       <h3>🍺 CERVECERÍA</h3>
       <div class="linea"><span>Ventas</span><span id="c-ventas">$0</span></div>
+      <div class="linea"><span>💳 En tarjeta (terminal)</span><span id="c-terminal">$0</span></div>
       <div class="linea"><span>Gastos</span><span id="c-gastos">$0</span></div>
       <div class="linea"><span>Sueldos</span><span id="c-sueldos">$0</span></div>
       <div class="linea total"><span>Resultado</span><span id="c-resultado">$0</span></div>
@@ -142,6 +143,7 @@
     <div class="suc-card live">
       <h3>🎤 LIVE</h3>
       <div class="linea"><span>Ventas</span><span id="l-ventas">$0</span></div>
+      <div class="linea"><span>💳 En tarjeta (terminal)</span><span id="l-terminal">$0</span></div>
       <div class="linea"><span>Gastos</span><span id="l-gastos">$0</span></div>
       <div class="linea"><span>Sueldos</span><span id="l-sueldos">$0</span></div>
       <div class="linea total"><span>Resultado</span><span id="l-resultado">$0</span></div>
@@ -185,6 +187,10 @@
     <div class="row2">
       <div><label>Propina del día</label><input id="ct-propina" type="number" inputmode="decimal" placeholder="0.00"></div>
       <div><label>Trabajadores del día</label><input id="ct-trabajadores" type="number" inputmode="numeric" placeholder="Ej. 4"></div>
+    </div>
+    <div class="row2">
+      <div><label>💳 Corte de terminal</label><input id="ct-terminal" type="number" inputmode="decimal" placeholder="0.00"></div>
+      <div><label>Propina cobrada con tarjeta</label><input id="ct-propinatar" type="number" inputmode="decimal" placeholder="0.00"></div>
     </div>
     <label>Nota (opcional)</label>
     <input id="ct-nota" type="text" placeholder="Ej. Corte Z, turno completo">
@@ -305,8 +311,9 @@ async function cargarTodo() {
   const vC = suma(C, 'Cervecería', 'total'), vL = suma(C, 'Live', 'total');
   const gC = suma(G, 'Cervecería', 'monto'), gL = suma(G, 'Live', 'monto');
   const sC = suma(S, 'Cervecería', 'monto'), sL = suma(S, 'Live', 'monto');
-  $('c-ventas').textContent = fmt(vC); $('c-gastos').textContent = fmt(gC); $('c-sueldos').textContent = fmt(sC); $('c-resultado').textContent = fmt(vC - gC - sC);
-  $('l-ventas').textContent = fmt(vL); $('l-gastos').textContent = fmt(gL); $('l-sueldos').textContent = fmt(sL); $('l-resultado').textContent = fmt(vL - gL - sL);
+  const tC = suma(C, 'Cervecería', 'terminal'), tL = suma(C, 'Live', 'terminal');
+  $('c-ventas').textContent = fmt(vC); $('c-terminal').textContent = fmt(tC); $('c-gastos').textContent = fmt(gC); $('c-sueldos').textContent = fmt(sC); $('c-resultado').textContent = fmt(vC - gC - sC);
+  $('l-ventas').textContent = fmt(vL); $('l-terminal').textContent = fmt(tL); $('l-gastos').textContent = fmt(gL); $('l-sueldos').textContent = fmt(sL); $('l-resultado').textContent = fmt(vL - gL - sL);
   const tv = vC + vL, tg = gC + gL, ts = sC + sL;
   $('gen-resultado').textContent = fmt(tv - tg - ts);
   $('gen-detalle').textContent = 'Ventas ' + fmt(tv) + ' − Gastos ' + fmt(tg) + ' − Sueldos ' + fmt(ts);
@@ -321,6 +328,7 @@ async function cargarTodo() {
     '<div class="monto">' + fmt(c.total) + '</div>' +
     '<div class="detalle">Efectivo ' + fmt(c.efectivo) + ' · Tarjeta ' + fmt(c.tarjeta) + (c.nota ? ' · ' + c.nota : '') + '</div>' +
     (Number(c.propina) > 0 ? '<div class="detalle">💰 Propina ' + fmt(c.propina) + (c.trabajadores ? ' ÷ ' + c.trabajadores + ' trabajadores = <b>' + fmt(Number(c.propina) / Number(c.trabajadores)) + ' c/u</b>' : ' · (falta # de trabajadores)') + '</div>' : '') +
+    (c.terminal != null && Number(c.terminal) > 0 ? '<div class="detalle">💳 Terminal ' + fmt(c.terminal) + (Math.abs(Number(c.terminal) - (Number(c.tarjeta || 0) + Number(c.propina_tarjeta || 0))) <= 1 ? ' · ✓ cuadra con el corte' : ' · ⚠️ diferencia de ' + fmt(Number(c.terminal) - (Number(c.tarjeta || 0) + Number(c.propina_tarjeta || 0))) + ' contra el corte') + '</div>' : '') +
     '</div><button class="del" onclick="borrarCorte(' + c.id + ')">✕</button></div>').join('')
     : '<p class="vacio">Sin cortes registrados esta semana.</p>';
 
@@ -403,12 +411,14 @@ $('btn-corte').onclick = async () => {
     efectivo: parseFloat($('ct-efectivo').value) || 0,
     tarjeta: parseFloat($('ct-tarjeta').value) || 0,
     propina: parseFloat($('ct-propina').value) || 0,
+    propina_tarjeta: parseFloat($('ct-propinatar').value) || 0,
+    terminal: parseFloat($('ct-terminal').value) || null,
     trabajadores: parseInt($('ct-trabajadores').value) || null,
     nota: $('ct-nota').value.trim() || (fotoUrl && isNaN(total) ? '⏳ Por transcribir' : null),
     foto_url: fotoUrl
   });
   if (error) { $('ct-err').textContent = 'No se guardó: ' + error.message; return; }
-  $('ct-total').value = ''; $('ct-efectivo').value = ''; $('ct-tarjeta').value = ''; $('ct-nota').value = ''; $('ct-foto').value = ''; $('ct-propina').value = ''; $('ct-trabajadores').value = '';
+  $('ct-total').value = ''; $('ct-efectivo').value = ''; $('ct-tarjeta').value = ''; $('ct-nota').value = ''; $('ct-foto').value = ''; $('ct-propina').value = ''; $('ct-trabajadores').value = ''; $('ct-terminal').value = ''; $('ct-propinatar').value = '';
   cargarTodo();
 };
 $('btn-sueldo').onclick = async () => {
