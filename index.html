@@ -75,7 +75,7 @@
   .mini { width: auto; margin: 0 0 0 6px; padding: 3px 10px; font-size: 12px; background: #2c2c33; color: #ffd75e; border-radius: 20px; }
   .area-row td { background: #1d1d22; color: #ffd75e; font-weight: 800; text-align: left !important; letter-spacing: 1px; font-size: 12.5px; border-top: 2px solid #ffd75e; }
   .area-row.primera td { border-top: none; }
-  .area-btn { display: inline-block; padding: 2px 8px; font-size: 14px; margin: 0 0 0 6px; background: #1d1d22; border: 1px solid #2c2c33; border-radius: 8px; vertical-align: middle; color: #fff; cursor: pointer; }
+  .area-btn { display: inline-block; width: auto; padding: 1px 7px; font-size: 12.5px; margin: 0 0 0 6px; background: #1d1d22; border: 1px solid #2c2c33; border-radius: 8px; vertical-align: middle; color: #fff; cursor: pointer; }
   .area-btn .flecha { font-size: 10px; color: #9a9aa5; }
   .area-menu { display: none; position: fixed; z-index: 999; background: #1d1d22; border: 1px solid #3a3a44; border-radius: 12px; padding: 6px; min-width: 175px; box-shadow: 0 10px 30px rgba(0,0,0,.55); }
   .area-menu button { display: block; width: 100%; text-align: left; background: none; border: none; color: #fff; font-size: 15px; padding: 10px; border-radius: 8px; cursor: pointer; }
@@ -426,7 +426,7 @@ $('btn-sueldo').onclick = async () => {
 let ULT_S = [];
 let gridSuc = 'Cervecería';
 let gridExtra = [];
-const AREAS = [ { k: 'cocina', label: '🍳 COCINA' }, { k: 'barra', label: '🍸 BARRA' }, { k: 'capitan', label: '⭐ CAPITÁN' }, { k: 'meseros', label: '🧑‍🍽️ MESEROS' }, { k: '', label: 'SIN ÁREA' } ];
+const AREAS = [ { k: 'cocina', label: '🍳 COCINA' }, { k: 'barra', label: '🍸 BARRA' }, { k: 'meseros', label: '🧑‍🍽️ MESEROS' }, { k: 'capitan', label: '⭐ CAPITÁN' }, { k: '', label: 'SIN ÁREA' } ];
 const areaKey = a => { a = (a || '').toLowerCase(); return (a === 'cocina' || a === 'barra' || a === 'capitan' || a === 'meseros') ? a : ''; };
 const areaEmoji = a => a === 'cocina' ? '🍳' : a === 'barra' ? '🍸' : a === 'capitan' ? '⭐' : a === 'meseros' ? '🍽️' : '🏷️';
 const areaOrden = a => { const i = AREAS.findIndex(x => x.k === areaKey(a)); return i < 0 ? 3 : i; };
@@ -497,7 +497,7 @@ function abrirAreas(ev, nombre) {
   if (!m) { document.body.insertAdjacentHTML('beforeend', '<div id="areaMenu" class="area-menu"></div>'); m = document.getElementById('areaMenu'); }
   if (m.style.display === 'block' && areaMenuNom === nombre) { m.style.display = 'none'; return; }
   areaMenuNom = nombre;
-  const opts = [ ['', '🏷️ Sin área'], ['cocina', '🍳 Cocina'], ['barra', '🍸 Barra'], ['capitan', '⭐ Capitán'], ['meseros', '🍽️ Meseros'] ];
+  const opts = [ ['', '🏷️ Sin área'], ['cocina', '🍳 Cocina'], ['barra', '🍸 Barra'], ['meseros', '🍽️ Meseros'], ['capitan', '⭐ Capitán'] ];
   m.innerHTML = opts.map(o => '<button onclick="elegirArea(\'' + o[0] + '\')">' + o[1] + '</button>').join('');
   const r = ev.currentTarget.getBoundingClientRect();
   m.style.display = 'block';
