@@ -365,7 +365,8 @@ async function cargarTodo() {
     '<div class="monto">' + fmt(c.total) + '</div>' +
     '<div class="detalle">Efectivo ' + fmt(c.efectivo) + ' · Tarjeta ' + fmt(c.tarjeta) + (c.nota ? ' · ' + c.nota : '') + '</div>' +
     (Number(c.propina) > 0 ? '<div class="detalle">💰 Propina ' + fmt(c.propina) + (c.trabajadores ? ' ÷ ' + c.trabajadores + ' trabajadores = <b>' + fmt(Number(c.propina) / Number(c.trabajadores)) + ' c/u</b>' : ' · (falta # de trabajadores)') + '</div>' : '') +
-    (c.terminal != null && Number(c.terminal) > 0 ? '<div class="detalle">💳 Terminal ' + fmt(c.terminal) + '</div>' : '') +
+    (c.terminal != null ? '<div class="detalle">💳 Terminal ' + fmt(c.terminal) + '</div>' : '') +
+    (c.terminal != null ? '<div class="detalle">💵 <b>Efectivo esperado: ' + fmt(Number(c.total || 0) + Number(c.propina || 0) - Number(c.terminal || 0) - G.filter(g => g.fecha === c.fecha && g.sucursal === c.sucursal).reduce((a, g) => a + Number(g.monto || 0), 0)) + '</b> (corte + propinas − terminal − gastos del día)</div>' : '') +
     '</div><button class="del" onclick="borrarCorte(' + c.id + ')">✕</button></div>').join('')
     : '<p class="vacio">Sin cortes de ' + gridSuc + ' esta semana.</p>';
 
