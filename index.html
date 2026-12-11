@@ -559,13 +559,15 @@ let ULT_CAJA = [];
 let ULT_C = [], ULT_G = [];
 let calcDia = null;
 function renderCalc(C, G) {
-  const dias = diasSemana();
+  const { ini } = rangoSemana();
+  const dias = [];
+  for (let i = 0; i < 7; i++) { const d = new Date(ini); d.setDate(d.getDate() + i); dias.push({ fecha: ymd(d), nombre: DIAS[d.getDay()], num: d.getDate(), mes: MESES[d.getMonth()] }); }
   const sel = $('calc-dia');
   const prev = calcDia || sel.value;
   sel.innerHTML = dias.map(d => '<option value="' + d.fecha + '"' + (d.fecha === prev ? ' selected' : '') + '>' + d.nombre + ' ' + d.num + ' ' + d.mes + '</option>').join('');
   if (!calcDia || !dias.some(d => d.fecha === calcDia)) {
     const conCorte = C.map(c => c.fecha).sort().pop();
-    const hoyS = iso(new Date());
+    const hoyS = ymd(new Date());
     calcDia = dias.some(d => d.fecha === hoyS) ? hoyS : (conCorte || dias[0].fecha);
     sel.value = calcDia;
   }
