@@ -74,6 +74,8 @@
   .area-sel { width: auto; display: inline-block; padding: 1px 3px; font-size: 13px; margin: 0 0 0 6px; background: #1d1d22; border: 1px solid #2c2c33; border-radius: 8px; vertical-align: middle; }
   .area-head { color: #ffd75e; font-weight: 800; letter-spacing: 1px; margin: 16px 0 8px; font-size: 14px; }
   .area-head-mini { color: #ffd75e; font-weight: 800; letter-spacing: 1px; font-size: 12px; margin: 10px 0 6px; }
+  .ambas-btn { opacity: .4; margin-left: 2px; }
+  .ambas-btn.on { opacity: 1; background: #ffd75e; color: #111; font-weight: 800; }
 </style>
 </head>
 <body>
@@ -285,12 +287,14 @@ $('btn-salir').onclick = async () => { await sb.auth.signOut(); revisarSesion();
 async function cargarTodo() {
   const { ini, fin, iniS, finS } = rangoSemana();
   $('sem-lbl').textContent = 'Dom ' + ini.getDate() + ' ' + MESES[ini.getMonth()] + ' — Sáb ' + fin.getDate() + ' ' + MESES[fin.getMonth()];
-  const [cortes, sueldos, gastos] = await Promise.all([
+  const [cortes, sueldos, gastos, trabA] = await Promise.all([
     sb.from('cortes_sucursal').select('*').gte('fecha', iniS).lte('fecha', finS).order('fecha', { ascending: false }).order('created_at', { ascending: false }),
     sb.from('sueldos_sucursal').select('*').gte('fecha', iniS).lte('fecha', finS).order('fecha', { ascending: false }).order('created_at', { ascending: false }),
-    sb.from('gastos_sucursal').select('*').gte('fecha', iniS).lte('fecha', finS)
+    sb.from('gastos_sucursal').select('*').gte('fecha', iniS).lte('fecha', finS),
+    sb.from('trabajadores').select('nombre, ambas')
   ]);
   const C = cortes.data || [], S = sueldos.data || [], G = gastos.data || [];
+  const AMBAS_SET = new Set((trabA.data || []).filter(t => t.ambas && t.nombre).map(t => t.nombre.toUpperCase()));
   ULT_S = S;
   const suma = (arr, suc, campo) => arr.filter(x => x.sucursal === suc).reduce((a, x) => a + Number(x[campo] || 0), 0);
   const vC = suma(C, 'Cervecería', 'total'), vL = suma(C, 'Live', 'total');
@@ -316,14 +320,16 @@ async function cargarTodo() {
     : '<p class="vacio">Sin cortes registrados esta semana.</p>';
 
   const porPersona = {};
-  const diaDe = (p, fecha) => { if (!p.porDia[fecha]) p.porDia[fecha] = { sueldo: 0, extra: 0, propina: 0 }; return p.porDia[fecha]; };
+  const claveP = (nombre, sucursal) => AMBAS_SET.has(nombre) ? nombre + '|AMBAS' : nombre + '|' + sucursal;
+  const diaDe = (p, clave, fecha, sucursal) => { if (!p.porDia[clave]) p.porDia[clave] = { sueldo: 0, extra: 0, propina: 0, fecha, sucursal }; return p.porDia[clave]; };
   S.forEach(s => {
     const nombre = (s.nombre || 'SIN NOMBRE').toUpperCase();
-    const k = nombre + '|' + s.sucursal;
-    if (!porPersona[k]) porPersona[k] = { nombre, sucursal: s.sucursal, porDia: {}, area: '' };
+    const k = claveP(nombre, s.sucursal);
+    if (!porPersona[k]) porPersona[k] = { nombre, sucursal: AMBAS_SET.has(nombre) ? 'AMBAS' : s.sucursal, porDia: {}, area: '' };
     if (!porPersona[k].area && s.area) porPersona[k].area = s.area;
-    if ((s.nota || '').toLowerCase().startsWith('extra')) diaDe(porPersona[k], s.fecha).extra += Number(s.monto || 0);
-    else diaDe(porPersona[k], s.fecha).sueldo += Number(s.monto || 0);
+    const clave = AMBAS_SET.has(nombre) ? s.fecha + '|' + s.sucursal : s.fecha;
+    if ((s.nota || '').toLowerCase().startsWith('extra')) diaDe(porPersona[k], clave, s.fecha, s.sucursal).extra += Number(s.monto || 0);
+    else diaDe(porPersona[k], clave, s.fecha, s.sucursal).sueldo += Number(s.monto || 0);
   });
   C.forEach(c => {
     const prop = Number(c.propina || 0);
@@ -334,8 +340,11 @@ async function cargarTodo() {
     const parte = prop / divisor;
     delDia.forEach(s => {
       const nombre = (s.nombre || 'SIN NOMBRE').toUpperCase();
-      const k = nombre + '|' + s.sucursal;
-      if (porPersona[k]) diaDe(porPersona[k], c.fecha).propina += parte;
+      const k = claveP(nombre, s.sucursal);
+      if (porPersona[k]) {
+        const clave = AMBAS_SET.has(nombre) ? c.fecha + '|' + c.sucursal : c.fecha;
+        diaDe(porPersona[k], clave, c.fecha, c.sucursal).propina += parte;
+      }
     });
   });
   const listaP = Object.values(porPersona).sort((a, b) => (areaOrden(a.area) - areaOrden(b.area)) || a.nombre.localeCompare(b.nombre));
@@ -346,13 +355,14 @@ async function cargarTodo() {
     const lineas = fechas.map(f => {
       const d = p.porDia[f];
       totS += d.sueldo + d.extra; totP += d.propina;
-      return '<div class="linea"><span>' + fechaBonita(f) + '</span><span>Sueldo ' + fmt(d.sueldo) + (d.extra ? ' + Extra ' + fmt(d.extra) : '') + (d.propina ? ' + Propina ' + fmt(d.propina) : '') + ' = <b>' + fmt(d.sueldo + d.extra + d.propina) + '</b> <button class="mini" onclick="agregarExtra(\'' + p.nombre.replace(/'/g, '') + '\', \'' + p.sucursal + '\', \'' + f + '\')">➕ Extra</button></span></div>';
+      const etiq = fechaBonita(d.fecha) + (p.sucursal === 'AMBAS' ? ' · ' + (d.sucursal === 'Live' ? 'Live' : 'Cervecería') : '');
+      return '<div class="linea"><span>' + etiq + '</span><span>Sueldo ' + fmt(d.sueldo) + (d.extra ? ' + Extra ' + fmt(d.extra) : '') + (d.propina ? ' + Propina ' + fmt(d.propina) : '') + ' = <b>' + fmt(d.sueldo + d.extra + d.propina) + '</b> <button class="mini" onclick="agregarExtra(\'' + p.nombre.replace(/'/g, '') + '\', \'' + d.sucursal + '\', \'' + d.fecha + '\')">➕ Extra</button></span></div>';
     }).join('');
     const ak = areaKey(p.area);
     let head = '';
     if (ak !== ultAreaP) { ultAreaP = ak; head = '<div class="area-head">' + areaLabel(ak) + '</div>'; }
     return head + '<div class="suc-card ' + (p.sucursal === 'Live' ? 'live' : 'cerv') + '" style="margin-bottom:10px;">' +
-      '<h3>' + p.nombre + ' <span class="chip ' + (p.sucursal === 'Live' ? 'live' : 'cerv') + '">' + p.sucursal.toUpperCase() + '</span></h3>' +
+      '<h3>' + p.nombre + ' <span class="chip ' + (p.sucursal === 'Live' ? 'live' : 'cerv') + '">' + (p.sucursal === 'AMBAS' ? '⇄ AMBAS SUCURSALES' : p.sucursal.toUpperCase()) + '</span></h3>' +
       lineas +
       '<div class="linea total"><span>TOTAL A PAGAR</span><span>' + fmt(totS + totP) + '</span></div></div>';
   }).join('')
@@ -425,11 +435,11 @@ const areaOrden = a => { const i = AREAS.findIndex(x => x.k === areaKey(a)); ret
 const areaLabel = a => (AREAS.find(x => x.k === areaKey(a)) || {}).label || 'SIN ÁREA';
 function datosGrid() {
   const mapa = {};
-  const pon = (nom, monto, area) => {
-    if (!mapa[nom]) mapa[nom] = { monto: monto || 0, area: areaKey(area) };
-    else if (!mapa[nom].area && area) mapa[nom].area = areaKey(area);
+  const pon = (nom, monto, area, ambas) => {
+    if (!mapa[nom]) mapa[nom] = { monto: monto || 0, area: areaKey(area), ambas: !!ambas };
+    else { if (!mapa[nom].area && area) mapa[nom].area = areaKey(area); if (ambas) mapa[nom].ambas = true; }
   };
-  ROSTER.filter(r => r.sucursal === gridSuc).forEach(r => pon(r.nombre, r.monto, r.area));
+  ROSTER.filter(r => r.sucursal === gridSuc).forEach(r => pon(r.nombre, r.monto, r.area, r.ambas));
   ULT_S.filter(s => s.sucursal === gridSuc && s.nombre).forEach(s => pon(s.nombre.toUpperCase(), Number(s.monto) || 0, s.area));
   return mapa;
 }
@@ -454,7 +464,8 @@ function renderGrid() {
       '<option value="cocina"' + (info.area === 'cocina' ? ' selected' : '') + '>🍳 Cocina</option>' +
       '<option value="barra"' + (info.area === 'barra' ? ' selected' : '') + '>🍸 Barra</option>' +
       '<option value="meseros"' + (info.area === 'meseros' ? ' selected' : '') + '>🍽️ Meseros</option></select>';
-    html += '<tr><td class="nom">' + nom + '<span class="sueldo-dia">$' + info.monto + ' / día ' + sel + '</span></td>';
+    const btnAmbas = '<button class="mini ambas-btn' + (info.ambas ? ' on' : '') + '" title="Trabaja en las dos sucursales" onclick="toggleAmbas(\'' + nomEsc + '\')">⇄</button>';
+    html += '<tr><td class="nom">' + nom + '<span class="sueldo-dia">$' + info.monto + ' / día ' + sel + ' ' + btnAmbas + '</span></td>';
     dias.forEach(d => {
       const f = ymd(d);
       const row = ULT_S.find(s => s.sucursal === gridSuc && (s.nombre || '').toUpperCase() === nom && s.fecha === f && !(s.nota || '').toLowerCase().startsWith('extra'));
@@ -464,6 +475,18 @@ function renderGrid() {
   });
   html += '</table>';
   tabla.innerHTML = html;
+}
+async function toggleAmbas(nombre) {
+  const actual = ROSTER.some(r => r.nombre === nombre && r.ambas);
+  const nuevo = !actual;
+  const { data } = await sb.from('trabajadores').select('id').ilike('nombre', nombre);
+  if (data && data.length) {
+    await sb.from('trabajadores').update({ ambas: nuevo }).ilike('nombre', nombre);
+  } else {
+    const info = datosGrid()[nombre] || { monto: 0, area: '' };
+    await sb.from('trabajadores').insert({ sucursal: gridSuc, nombre, monto: info.monto || 0, area: info.area || null, ambas: nuevo });
+  }
+  cargarTodo();
 }
 async function setArea(nombre, area) {
   ROSTER.forEach(r => { if (r.nombre === nombre && r.sucursal === gridSuc) r.area = area; });
@@ -496,7 +519,7 @@ let ROSTER = [];
 async function cargarRoster() {
   const [{ data }, { data: trab }] = await Promise.all([
     sb.from('sueldos_sucursal').select('nombre, sucursal, monto, area, created_at').order('created_at', { ascending: false }).limit(500),
-    sb.from('trabajadores').select('id, nombre, sucursal, monto, area').order('nombre')
+    sb.from('trabajadores').select('id, nombre, sucursal, monto, area, ambas').order('nombre')
   ]);
   const vistos = {};
   (data || []).forEach(r => {
@@ -512,6 +535,13 @@ async function cargarRoster() {
     vistos[k].tid = t.id;
     if (t.area) vistos[k].area = t.area;
     if (Number(t.monto)) vistos[k].monto = Number(t.monto);
+    if (t.ambas) {
+      vistos[k].ambas = true;
+      const otra = t.sucursal === 'Live' ? 'Cervecería' : 'Live';
+      const k2 = t.nombre.toUpperCase() + '|' + otra;
+      if (!vistos[k2]) vistos[k2] = { nombre: t.nombre.toUpperCase(), sucursal: otra, monto: Number(t.monto) || 0, area: t.area || '' };
+      vistos[k2].ambas = true;
+    }
   });
   ROSTER = Object.values(vistos).sort((a, b) => a.nombre.localeCompare(b.nombre));
   renderRoster();
