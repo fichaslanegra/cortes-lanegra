@@ -50,6 +50,12 @@
   .salir { background: none; border: 1px solid #3a3a44; color: #ccc; width: auto; padding: 7px 12px; font-size: 13px; margin: 0; }
   .topbar { display: flex; justify-content: flex-end; margin-bottom: 6px; }
   .banda { width: 100%; height: 14px; object-fit: cover; border-radius: 6px; margin-top: 10px; }
+  .desp-head { display: flex; justify-content: space-between; align-items: center; cursor: pointer; }
+  .desp-head h2 { margin-bottom: 0; }
+  .desp-flecha { font-size: 18px; color: #ffd75e; transition: transform .2s; }
+  .desp-abierto .desp-flecha { transform: rotate(180deg); }
+  .foto-thumb { width: 54px; height: 54px; object-fit: cover; border-radius: 8px; border: 1px solid #3a3a44; }
+  .pend { display: inline-block; background: #ffd75e; color: #111; font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 20px; margin-left: 6px; }
 </style>
 </head>
 <body>
@@ -114,14 +120,19 @@
     </div>
   </div>
 
-  <div class="card" style="margin-top:14px;">
-    <h2>➕ REGISTRAR CORTE DEL DÍA</h2>
+  <div class="card" style="margin-top:14px;" id="card-corte">
+    <div class="desp-head" onclick="toggleDesp('card-corte')">
+      <h2>➕ REGISTRAR CORTE DEL DÍA</h2><span class="desp-flecha">▼</span>
+    </div>
+    <div class="desp-body oculto">
     <div class="row2">
       <div><label>Fecha</label><input id="ct-fecha" type="date"></div>
       <div><label>Sucursal</label>
         <select id="ct-sucursal"><option>Cervecería</option><option>Live</option></select>
       </div>
     </div>
+    <label>📷 Foto del corte (si la subes, yo pongo los números)</label>
+    <input id="ct-foto" type="file" accept="image/*">
     <label>Venta total del día</label>
     <input id="ct-total" type="number" inputmode="decimal" placeholder="0.00">
     <div class="row2">
@@ -132,6 +143,7 @@
     <input id="ct-nota" type="text" placeholder="Ej. Corte Z, turno completo">
     <button id="btn-corte">GUARDAR CORTE</button>
     <p class="err" id="ct-err"></p>
+    </div>
   </div>
 
   <div class="card">
@@ -139,8 +151,11 @@
     <div id="lista-cortes"><p class="vacio">Cargando…</p></div>
   </div>
 
-  <div class="card">
-    <h2>➕ AGREGAR SUELDO</h2>
+  <div class="card" id="card-sueldo">
+    <div class="desp-head" onclick="toggleDesp('card-sueldo')">
+      <h2>➕ AGREGAR SUELDO</h2><span class="desp-flecha">▼</span>
+    </div>
+    <div class="desp-body oculto">
     <div class="row2">
       <div><label>Fecha</label><input id="su-fecha" type="date"></div>
       <div><label>Sucursal</label>
@@ -153,6 +168,7 @@
     </div>
     <button id="btn-sueldo">GUARDAR SUELDO</button>
     <p class="err" id="su-err"></p>
+    </div>
   </div>
 
   <div class="card">
@@ -185,6 +201,11 @@ function rangoSemana() {
   const ini = domingoDe(semOffset);
   const fin = new Date(ini); fin.setDate(fin.getDate() + 6);
   return { ini, fin, iniS: ymd(ini), finS: ymd(fin) };
+}
+function toggleDesp(id) {
+  const card = $(id);
+  card.classList.toggle('desp-abierto');
+  card.querySelector('.desp-body').classList.toggle('oculto');
 }
 function fechaBonita(iso) {
   const d = new Date(iso + 'T12:00:00');
@@ -236,9 +257,12 @@ async function cargarTodo() {
   $('gen-detalle').textContent = 'Ventas ' + fmt(tv) + ' − Gastos ' + fmt(tg) + ' − Sueldos ' + fmt(ts);
 
   $('lista-cortes').innerHTML = C.length ? C.map(c =>
-    '<div class="item"><div class="info">' +
+    '<div class="item">' +
+    (c.foto_url ? '<a href="' + c.foto_url + '" target="_blank"><img class="foto-thumb" src="' + c.foto_url + '" alt="foto corte"></a>' : '') +
+    '<div class="info">' +
     '<span class="fecha">' + fechaBonita(c.fecha) + '</span>' +
     '<span class="chip ' + (c.sucursal === 'Live' ? 'live' : 'cerv') + '">' + c.sucursal.toUpperCase() + '</span>' +
+    (Number(c.total) === 0 && c.foto_url ? '<span class="pend">⏳ POR TRANSCRIBIR</span>' : '') +
     '<div class="monto">' + fmt(c.total) + '</div>' +
     '<div class="detalle">Efectivo ' + fmt(c.efectivo) + ' · Tarjeta ' + fmt(c.tarjeta) + (c.nota ? ' · ' + c.nota : '') + '</div>' +
     '</div><button class="del" onclick="borrarCorte(' + c.id + ')">✕</button></div>').join('')
@@ -259,16 +283,31 @@ $('sem-despues').onclick = () => { semOffset++; cargarTodo(); };
 
 $('btn-corte').onclick = async () => {
   $('ct-err').textContent = '';
+  const archivo = $('ct-foto').files[0];
   const total = parseFloat($('ct-total').value);
-  if (!$('ct-fecha').value || isNaN(total)) { $('ct-err').textContent = 'Falta la fecha o el total.'; return; }
+  if (!$('ct-fecha').value) { $('ct-err').textContent = 'Falta la fecha.'; return; }
+  if (isNaN(total) && !archivo) { $('ct-err').textContent = 'Pon el total o sube la foto del corte.'; return; }
+  let fotoUrl = null;
+  if (archivo) {
+    const nombre = 'cortes/' + Date.now() + '_' + ($('ct-sucursal').value === 'Live' ? 'live' : 'cerveceria') + '.jpg';
+    const r = await fetch(SUPABASE_URL + '/storage/v1/object/tickets-gastos/' + nombre, {
+      method: 'POST',
+      headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Content-Type': archivo.type || 'image/jpeg' },
+      body: archivo
+    });
+    if (!r.ok) { $('ct-err').textContent = 'No se pudo subir la foto.'; return; }
+    fotoUrl = SUPABASE_URL + '/storage/v1/object/public/tickets-gastos/' + nombre;
+  }
   const { error } = await sb.from('cortes_sucursal').insert({
-    sucursal: $('ct-sucursal').value, fecha: $('ct-fecha').value, total,
+    sucursal: $('ct-sucursal').value, fecha: $('ct-fecha').value,
+    total: isNaN(total) ? 0 : total,
     efectivo: parseFloat($('ct-efectivo').value) || 0,
     tarjeta: parseFloat($('ct-tarjeta').value) || 0,
-    nota: $('ct-nota').value.trim() || null
+    nota: $('ct-nota').value.trim() || (fotoUrl && isNaN(total) ? '⏳ Por transcribir' : null),
+    foto_url: fotoUrl
   });
   if (error) { $('ct-err').textContent = 'No se guardó: ' + error.message; return; }
-  $('ct-total').value = ''; $('ct-efectivo').value = ''; $('ct-tarjeta').value = ''; $('ct-nota').value = '';
+  $('ct-total').value = ''; $('ct-efectivo').value = ''; $('ct-tarjeta').value = ''; $('ct-nota').value = ''; $('ct-foto').value = '';
   cargarTodo();
 };
 $('btn-sueldo').onclick = async () => {
