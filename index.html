@@ -199,9 +199,13 @@
     </div>
   </div>
 
-  <div class="card">
-    <h2>📋 CORTES DE LA SEMANA</h2>
+  <div class="card" id="card-cortes">
+    <div class="desp-head" onclick="toggleDesp('card-cortes')">
+      <h2>📋 CORTES DE LA SEMANA</h2><span class="desp-flecha">▼</span>
+    </div>
+    <div class="desp-body oculto">
     <div id="lista-cortes"><p class="vacio">Cargando…</p></div>
+    </div>
   </div>
 
   <div class="card" id="card-sueldo">
@@ -231,6 +235,36 @@
   <div class="card">
     <h2>🧾 TOTAL POR PERSONA — PARA PAGAR EL SÁBADO</h2>
     <div id="totales-persona"><p class="vacio">Cargando…</p></div>
+  </div>
+
+  <div class="card" id="card-consumo">
+    <div class="desp-head" onclick="toggleDesp('card-consumo')">
+      <h2>🎟️ CONSUMOS Y 💵 ADELANTOS</h2><span class="desp-flecha">▼</span>
+    </div>
+    <div class="desp-body oculto">
+    <div class="row2">
+      <div><label>Fecha</label><input id="cn-fecha" type="date"></div>
+      <div><label>Sucursal</label>
+        <select id="cn-sucursal"><option>Cervecería</option><option>Live</option></select>
+      </div>
+    </div>
+    <div class="row2">
+      <div><label>Tipo</label>
+        <select id="cn-tipo"><option value="consumo">🎟️ Consumo</option><option value="adelanto">💵 Adelanto</option></select>
+      </div>
+      <div><label>Trabajador</label><input id="cn-nombre" type="text" placeholder="Ej. KEVIN" list="cn-nombres"></div>
+    </div>
+    <datalist id="cn-nombres"></datalist>
+    <div class="row2">
+      <div><label>Monto</label><input id="cn-monto" type="number" inputmode="decimal" placeholder="0.00"></div>
+      <div><label>Nota (opcional)</label><input id="cn-nota" type="text" placeholder="Ej. 2 cervezas y cena"></div>
+    </div>
+    <label>📷 Foto del ticket (opcional)</label>
+    <input id="cn-foto" type="file" accept="image/*">
+    <button id="btn-consumo">GUARDAR CONSUMO</button>
+    <p class="err" id="cn-err"></p>
+    <div id="lista-consumos" style="margin-top:12px;"><p class="vacio">Cargando…</p></div>
+    </div>
   </div>
 
 </div>
@@ -298,13 +332,15 @@ $('btn-salir').onclick = async () => { await sb.auth.signOut(); revisarSesion();
 async function cargarTodo() {
   const { ini, fin, iniS, finS } = rangoSemana();
   $('sem-lbl').textContent = 'Dom ' + ini.getDate() + ' ' + MESES[ini.getMonth()] + ' — Sáb ' + fin.getDate() + ' ' + MESES[fin.getMonth()];
-  const [cortes, sueldos, gastos, trabA] = await Promise.all([
+  const [cortes, sueldos, gastos, trabA, consumos] = await Promise.all([
     sb.from('cortes_sucursal').select('*').gte('fecha', iniS).lte('fecha', finS).order('fecha', { ascending: false }).order('created_at', { ascending: false }),
     sb.from('sueldos_sucursal').select('*').gte('fecha', iniS).lte('fecha', finS).order('fecha', { ascending: false }).order('created_at', { ascending: false }),
     sb.from('gastos_sucursal').select('*').gte('fecha', iniS).lte('fecha', finS),
-    sb.from('trabajadores').select('nombre, ambas')
+    sb.from('trabajadores').select('nombre, ambas'),
+    sb.from('consumos_sucursal').select('*').gte('fecha', iniS).lte('fecha', finS).order('fecha', { ascending: true }).order('created_at', { ascending: true })
   ]);
   const C = cortes.data || [], S = sueldos.data || [], G = gastos.data || [];
+  ULT_CONS = consumos.data || [];
   const AMBAS_SET = new Set((trabA.data || []).filter(t => t.ambas && t.nombre).map(t => t.nombre.toUpperCase()));
   ULT_S = S;
   const suma = (arr, suc, campo) => arr.filter(x => x.sucursal === suc).reduce((a, x) => a + Number(x[campo] || 0), 0);
@@ -371,18 +407,50 @@ async function cargarTodo() {
       const etiq = fechaBonita(d.fecha) + (p.sucursal === 'AMBAS' ? ' · ' + (d.sucursal === 'Live' ? 'Live' : 'Cervecería') : '');
       return '<div class="linea"><span>' + etiq + '</span><span>Sueldo ' + fmt(d.sueldo) + (d.extra ? ' + Extra ' + fmt(d.extra) + ' <button class="mini del-mini" onclick="borrarExtras([' + d.extraIds.join(',') + '])">✕</button>' : '') + (d.propina ? ' + Propina ' + fmt(d.propina) : '') + ' = <b>' + fmt(d.sueldo + d.extra + d.propina) + '</b> <button class="mini" onclick="agregarExtra(\'' + p.nombre.replace(/'/g, '') + '\', \'' + d.sucursal + '\', \'' + d.fecha + '\')">➕ Extra</button></span></div>';
     }).join('');
+    const consList = ULT_CONS.filter(x => (x.nombre || '').toUpperCase() === p.nombre && (p.sucursal === 'AMBAS' || x.sucursal === p.sucursal));
+    const consP = consList.filter(x => x.tipo !== 'adelanto').reduce((a, x) => a + Number(x.monto || 0), 0);
+    const adelP = consList.filter(x => x.tipo === 'adelanto').reduce((a, x) => a + Number(x.monto || 0), 0);
     const ak = areaKey(p.area);
     let head = '';
     if (ak !== ultAreaP) { ultAreaP = ak; head = '<div class="area-head">' + areaLabel(ak) + '</div>'; }
     return head + '<div class="suc-card ' + (p.sucursal === 'Live' ? 'live' : 'cerv') + '" style="margin-bottom:10px;">' +
       '<h3>' + p.nombre + ' <span class="chip ' + (p.sucursal === 'Live' ? 'live' : 'cerv') + '">' + (p.sucursal === 'AMBAS' ? '⇄ AMBAS SUCURSALES' : p.sucursal.toUpperCase()) + '</span></h3>' +
       lineas +
-      '<div class="linea total"><span>TOTAL A PAGAR</span><span>' + fmt(totS + totP) + '</span></div></div>';
+      (consP ? '<div class="linea"><span>🎟️ Consumos de la semana</span><span>− ' + fmt(consP) + '</span></div>' : '') +
+      (adelP ? '<div class="linea"><span>💵 Adelantos</span><span>− ' + fmt(adelP) + '</span></div>' : '') +
+      '<div class="linea total"><span>TOTAL A PAGAR</span><span>' + fmt(totS + totP - consP - adelP) + '</span></div></div>';
   }).join('')
     : '<p class="vacio">Sin sueldos esta semana.</p>';
 
+  renderConsumos();
   renderGrid();
   cargarRoster();
+}
+function renderConsumos() {
+  const cont = $('lista-consumos');
+  const nombres = [...new Set([...ROSTER.map(r => r.nombre), ...ULT_S.map(s => (s.nombre || '').toUpperCase())])].sort();
+  $('cn-nombres').innerHTML = nombres.map(n => '<option value="' + n + '">').join('');
+  if (!ULT_CONS.length) { cont.innerHTML = '<p class="vacio">Sin consumos registrados esta semana.</p>'; return; }
+  const grupos = {};
+  ULT_CONS.forEach(x => {
+    const k = (x.nombre || '').toUpperCase() + '|' + x.sucursal;
+    if (!grupos[k]) grupos[k] = { nombre: (x.nombre || '').toUpperCase(), sucursal: x.sucursal, total: 0, items: [] };
+    grupos[k].total += Number(x.monto || 0);
+    grupos[k].items.push(x);
+  });
+  cont.innerHTML = Object.values(grupos).sort((a, b) => a.nombre.localeCompare(b.nombre)).map(g =>
+    '<div style="margin-bottom:10px;"><div class="linea"><span><b>' + g.nombre + '</b> <span class="chip ' + (g.sucursal === 'Live' ? 'live' : 'cerv') + '">' + g.sucursal.toUpperCase() + '</span></span><span>Total: <b>− ' + fmt(g.total) + '</b></span></div>' +
+    g.items.map(x =>
+      '<div class="item">' + (x.foto_url ? '<a href="' + x.foto_url + '" target="_blank"><img class="foto-thumb" src="' + x.foto_url + '" alt="ticket"></a>' : '') +
+      '<div class="info"><span class="fecha">' + (x.tipo === 'adelanto' ? '💵 Adelanto · ' : '🎟️ Consumo · ') + fechaBonita(x.fecha) + '</span><div class="monto">' + fmt(x.monto) + '</div>' +
+      (x.nota ? '<div class="detalle">' + x.nota + '</div>' : '') + '</div>' +
+      '<button class="del" onclick="borrarConsumo(' + x.id + ')">✕</button></div>').join('') + '</div>'
+  ).join('');
+}
+async function borrarConsumo(id) {
+  if (!confirm('¿Borrar este consumo?')) return;
+  await sb.from('consumos_sucursal').delete().eq('id', id);
+  cargarTodo();
 }
 
 $('sem-antes').onclick = () => { semOffset--; cargarTodo(); };
@@ -421,6 +489,31 @@ $('btn-corte').onclick = async () => {
   $('ct-total').value = ''; $('ct-efectivo').value = ''; $('ct-tarjeta').value = ''; $('ct-nota').value = ''; $('ct-foto').value = ''; $('ct-propina').value = ''; $('ct-trabajadores').value = ''; $('ct-terminal').value = ''; $('ct-propinatar').value = '';
   cargarTodo();
 };
+$('btn-consumo').onclick = async () => {
+  $('cn-err').textContent = '';
+  const monto = parseFloat($('cn-monto').value);
+  const nombre = $('cn-nombre').value.trim().toUpperCase();
+  if (!$('cn-fecha').value || !nombre || isNaN(monto)) { $('cn-err').textContent = 'Falta la fecha, el trabajador o el monto.'; return; }
+  let fotoUrl = null;
+  const archivo = $('cn-foto').files[0];
+  if (archivo) {
+    const nombreF = 'consumos/' + Date.now() + '_' + ($('cn-sucursal').value === 'Live' ? 'live' : 'cerveceria') + '.jpg';
+    const r = await fetch(SUPABASE_URL + '/storage/v1/object/tickets-gastos/' + nombreF, {
+      method: 'POST',
+      headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Content-Type': archivo.type || 'image/jpeg' },
+      body: archivo
+    });
+    if (!r.ok) { $('cn-err').textContent = 'No se pudo subir la foto.'; return; }
+    fotoUrl = SUPABASE_URL + '/storage/v1/object/public/tickets-gastos/' + nombreF;
+  }
+  const { error } = await sb.from('consumos_sucursal').insert({
+    sucursal: $('cn-sucursal').value, fecha: $('cn-fecha').value, nombre,
+    monto, tipo: $('cn-tipo').value, nota: $('cn-nota').value.trim() || null, foto_url: fotoUrl
+  });
+  if (error) { $('cn-err').textContent = 'No se guardó: ' + error.message; return; }
+  $('cn-monto').value = ''; $('cn-nota').value = ''; $('cn-foto').value = '';
+  cargarTodo();
+};
 $('btn-sueldo').onclick = async () => {
   $('su-err').textContent = '';
   const monto = parseFloat($('su-monto').value);
@@ -434,6 +527,7 @@ $('btn-sueldo').onclick = async () => {
   cargarTodo();
 };
 let ULT_S = [];
+let ULT_CONS = [];
 let gridSuc = 'Cervecería';
 let gridExtra = [];
 const AREAS = [ { k: 'cocina', label: '🍳 COCINA' }, { k: 'barra', label: '🍸 BARRA' }, { k: 'meseros', label: '🧑‍🍽️ MESEROS' }, { k: 'capitan', label: '⭐ CAPITÁN' }, { k: '', label: 'SIN ÁREA' } ];
@@ -632,7 +726,7 @@ async function borrarCorte(id) { if (!confirm('¿Borrar este corte?')) return; a
 async function borrarSueldo(id) { if (!confirm('¿Borrar este sueldo?')) return; await sb.from('sueldos_sucursal').delete().eq('id', id); cargarTodo(); }
 
 const hoy = ymd(new Date());
-$('ct-fecha').value = hoy; $('su-fecha').value = hoy;
+$('ct-fecha').value = hoy; $('su-fecha').value = hoy; $('cn-fecha').value = hoy;
 sb.auth.onAuthStateChange((event, session) => { if (session) cargarRoster(); });
 revisarSesion();
 </script>
