@@ -447,7 +447,7 @@ function renderGrid() {
   let ultArea = null;
   lista.forEach(nom => {
     const info = datos[nom];
-    if (info.area !== ultArea) { ultArea = info.area; html += '<tr class="area-row"><td colspan="8">' + areaLabel(info.area) + '</td></tr>'; }
+    if (info.area !== ultArea) { ultArea = info.area; html += '<tr class="area-row"><td>' + areaLabel(info.area) + '</td>' + '<td></td>'.repeat(7) + '</tr>'; }
     const nomEsc = nom.replace(/'/g, '');
     const sel = '<select class="area-sel" onchange="setArea(\'' + nomEsc + '\', this.value)">' +
       '<option value=""' + (info.area === '' ? ' selected' : '') + '>🏷️</option>' +
