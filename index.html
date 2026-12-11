@@ -176,6 +176,11 @@
   </div>
 
   <div class="card">
+    <h2>🧾 TOTAL POR PERSONA — PARA PAGAR EL SÁBADO</h2>
+    <div id="totales-persona"><p class="vacio">Cargando…</p></div>
+  </div>
+
+  <div class="card">
     <h2>💵 SUELDOS DE LA SEMANA</h2>
     <div id="lista-sueldos"><p class="vacio">Cargando…</p></div>
   </div>
@@ -272,6 +277,36 @@ async function cargarTodo() {
     (Number(c.propina) > 0 ? '<div class="detalle">💰 Propina ' + fmt(c.propina) + (c.trabajadores ? ' ÷ ' + c.trabajadores + ' trabajadores = <b>' + fmt(Number(c.propina) / Number(c.trabajadores)) + ' c/u</b>' : ' · (falta # de trabajadores)') + '</div>' : '') +
     '</div><button class="del" onclick="borrarCorte(' + c.id + ')">✕</button></div>').join('')
     : '<p class="vacio">Sin cortes registrados esta semana.</p>';
+
+  const porPersona = {};
+  S.forEach(s => {
+    const nombre = (s.nombre || 'SIN NOMBRE').toUpperCase();
+    const k = nombre + '|' + s.sucursal;
+    if (!porPersona[k]) porPersona[k] = { nombre, sucursal: s.sucursal, sueldo: 0, propina: 0, dias: new Set() };
+    porPersona[k].sueldo += Number(s.monto || 0);
+    porPersona[k].dias.add(s.fecha);
+  });
+  C.forEach(c => {
+    const prop = Number(c.propina || 0);
+    if (prop <= 0) return;
+    const delDia = S.filter(s => s.fecha === c.fecha && s.sucursal === c.sucursal);
+    const divisor = Number(c.trabajadores) || delDia.length;
+    if (!divisor) return;
+    const parte = prop / divisor;
+    delDia.forEach(s => {
+      const nombre = (s.nombre || 'SIN NOMBRE').toUpperCase();
+      const k = nombre + '|' + s.sucursal;
+      if (porPersona[k]) porPersona[k].propina += parte;
+    });
+  });
+  const listaP = Object.values(porPersona).sort((a, b) => a.nombre.localeCompare(b.nombre));
+  $('totales-persona').innerHTML = listaP.length ? listaP.map(p =>
+    '<div class="item"><div class="info">' +
+    '<span style="font-weight:700;">' + p.nombre + '</span>' +
+    '<span class="chip ' + (p.sucursal === 'Live' ? 'live' : 'cerv') + '">' + p.sucursal.toUpperCase() + '</span>' +
+    '<div class="detalle">Sueldo ' + fmt(p.sueldo) + ' + Propina ' + fmt(p.propina) + ' · ' + p.dias.size + (p.dias.size === 1 ? ' día' : ' días') + '</div>' +
+    '</div><div class="monto">' + fmt(p.sueldo + p.propina) + '</div></div>').join('')
+    : '<p class="vacio">Sin sueldos esta semana.</p>';
 
   $('lista-sueldos').innerHTML = S.length ? S.map(s =>
     '<div class="item"><div class="info">' +
