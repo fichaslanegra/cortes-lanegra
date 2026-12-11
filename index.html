@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CORTES LANEGRA</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #0d0d0f; color: #f2f2f2; font-family: 'Segoe UI', Arial, sans-serif; padding: 16px; max-width: 760px; margin: 0 auto; }
+  .logos { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 10px 0 4px; }
+  .logos img.cerv { height: 64px; }
+  .logos img.live { height: 52px; }
+  .logos .div { width: 2px; height: 58px; background: #fff; opacity: .85; }
+  h1 { text-align: center; font-size: 22px; letter-spacing: 3px; margin: 6px 0 2px; }
+  .sub { text-align: center; color: #aaa; font-size: 13px; margin-bottom: 14px; }
+  .card { background: #1a1a1e; border: 1px solid #2c2c33; border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+  .card h2 { font-size: 15px; letter-spacing: 1px; margin-bottom: 10px; color: #ffd75e; }
+  label { display: block; font-size: 12px; color: #bbb; margin: 10px 0 4px; }
+  input, select, textarea { width: 100%; background: #101013; border: 1px solid #3a3a44; color: #fff; border-radius: 9px; padding: 11px; font-size: 16px; }
+  button { background: #ffd75e; color: #111; border: none; border-radius: 9px; padding: 12px 18px; font-size: 15px; font-weight: 700; cursor: pointer; width: 100%; margin-top: 14px; }
+  button.sec { background: #2c2c33; color: #eee; }
+  button:active { transform: scale(.98); }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+  .semana-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 14px; }
+  .semana-nav button { width: auto; margin: 0; padding: 9px 14px; }
+  .semana-nav .lbl { text-align: center; font-size: 14px; font-weight: 600; }
+  .resumen { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .suc-card { border-radius: 14px; padding: 14px; border: 1px solid #2c2c33; background: #1a1a1e; }
+  .suc-card.cerv { border-top: 5px solid #ff8c1a; }
+  .suc-card.live { border-top: 5px solid #37d67a; }
+  .suc-card h3 { font-size: 15px; margin-bottom: 8px; }
+  .linea { display: flex; justify-content: space-between; font-size: 14px; padding: 3px 0; color: #ddd; }
+  .linea.total { border-top: 1px solid #3a3a44; margin-top: 6px; padding-top: 8px; font-weight: 800; font-size: 16px; color: #fff; }
+  .general { background: linear-gradient(135deg, #23232b, #15151a); border: 1px solid #ffd75e55; border-radius: 14px; padding: 16px; margin-bottom: 14px; text-align: center; }
+  .general .monto { font-size: 30px; font-weight: 900; color: #ffd75e; }
+  .item { display: flex; gap: 10px; align-items: flex-start; background: #141417; border: 1px solid #2c2c33; border-radius: 11px; padding: 11px 12px; margin-bottom: 8px; }
+  .item .info { flex: 1; }
+  .item .fecha { font-size: 12px; color: #999; }
+  .item .monto { font-size: 17px; font-weight: 800; }
+  .item .detalle { font-size: 12.5px; color: #bbb; margin-top: 2px; }
+  .chip { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 20px; margin-left: 6px; vertical-align: middle; }
+  .chip.cerv { background: #ff8c1a; color: #111; }
+  .chip.live { background: #37d67a; color: #111; }
+  .del { background: none; border: none; color: #ff6b6b; font-size: 17px; width: auto; margin: 0; padding: 2px 6px; }
+  .vacio { color: #888; font-size: 14px; text-align: center; padding: 10px 0; }
+  .oculto { display: none; }
+  .err { color: #ff8080; font-size: 13.5px; margin-top: 10px; text-align: center; }
+  .salir { background: none; border: 1px solid #3a3a44; color: #ccc; width: auto; padding: 7px 12px; font-size: 13px; margin: 0; }
+  .topbar { display: flex; justify-content: flex-end; margin-bottom: 6px; }
+  .banda { width: 100%; height: 14px; object-fit: cover; border-radius: 6px; margin-top: 10px; }
+</style>
+</head>
+<body>
+
+<div id="vista-login">
+  <div class="logos">
+    <img class="cerv" src="logo_cerveceria_blanco.png" alt="LANEGRA Cervecería">
+    <div class="div"></div>
+    <img class="live" src="logo_live_blanco.png" alt="LANEGRA Live">
+  </div>
+  <h1>CORTES</h1>
+  <p class="sub">Acceso privado — solo con tu usuario y contraseña</p>
+  <div class="card">
+    <label>Correo</label>
+    <input id="login-email" type="email" autocomplete="username" placeholder="tu@correo.com">
+    <label>Contraseña</label>
+    <input id="login-pass" type="password" autocomplete="current-password" placeholder="••••••••">
+    <button id="btn-entrar">ENTRAR</button>
+    <button id="btn-crear" class="sec">Crear mi cuenta (primera vez)</button>
+    <p class="err" id="login-err"></p>
+  </div>
+</div>
+
+<div id="vista-app" class="oculto">
+  <div class="topbar"><button class="salir" id="btn-salir">Cerrar sesión</button></div>
+  <div class="logos">
+    <img class="cerv" src="logo_cerveceria_blanco.png" alt="LANEGRA Cervecería">
+    <div class="div"></div>
+    <img class="live" src="logo_live_blanco.png" alt="LANEGRA Live">
+  </div>
+  <h1>CORTES</h1>
+  <p class="sub">Corte diario · semana domingo a sábado</p>
+
+  <div class="semana-nav">
+    <button id="sem-antes">◀ Antes</button>
+    <div class="lbl" id="sem-lbl">Semana</div>
+    <button id="sem-despues">Después ▶</button>
+  </div>
+
+  <div class="general">
+    <div style="font-size:13px; letter-spacing:2px; color:#ccc;">RESULTADO GENERAL DE LA SEMANA</div>
+    <div class="monto" id="gen-resultado">$0</div>
+    <div style="font-size:13px; color:#aaa;" id="gen-detalle">Ventas $0 − Gastos $0 − Sueldos $0</div>
+  </div>
+
+  <div class="resumen">
+    <div class="suc-card cerv">
+      <h3>🍺 CERVECERÍA</h3>
+      <div class="linea"><span>Ventas</span><span id="c-ventas">$0</span></div>
+      <div class="linea"><span>Gastos</span><span id="c-gastos">$0</span></div>
+      <div class="linea"><span>Sueldos</span><span id="c-sueldos">$0</span></div>
+      <div class="linea total"><span>Resultado</span><span id="c-resultado">$0</span></div>
+      <img class="banda" src="banda_verde_morada.jpg" alt="">
+    </div>
+    <div class="suc-card live">
+      <h3>🎤 LIVE</h3>
+      <div class="linea"><span>Ventas</span><span id="l-ventas">$0</span></div>
+      <div class="linea"><span>Gastos</span><span id="l-gastos">$0</span></div>
+      <div class="linea"><span>Sueldos</span><span id="l-sueldos">$0</span></div>
+      <div class="linea total"><span>Resultado</span><span id="l-resultado">$0</span></div>
+      <img class="banda" src="banda_verde_naranja.jpg" alt="">
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:14px;">
+    <h2>➕ REGISTRAR CORTE DEL DÍA</h2>
+    <div class="row2">
+      <div><label>Fecha</label><input id="ct-fecha" type="date"></div>
+      <div><label>Sucursal</label>
+        <select id="ct-sucursal"><option>Cervecería</option><option>Live</option></select>
+      </div>
+    </div>
+    <label>Venta total del día</label>
+    <input id="ct-total" type="number" inputmode="decimal" placeholder="0.00">
+    <div class="row2">
+      <div><label>Efectivo</label><input id="ct-efectivo" type="number" inputmode="decimal" placeholder="0.00"></div>
+      <div><label>Tarjeta</label><input id="ct-tarjeta" type="number" inputmode="decimal" placeholder="0.00"></div>
+    </div>
+    <label>Nota (opcional)</label>
+    <input id="ct-nota" type="text" placeholder="Ej. Corte Z, turno completo">
+    <button id="btn-corte">GUARDAR CORTE</button>
+    <p class="err" id="ct-err"></p>
+  </div>
+
+  <div class="card">
+    <h2>📋 CORTES DE LA SEMANA</h2>
+    <div id="lista-cortes"><p class="vacio">Cargando…</p></div>
+  </div>
+
+  <div class="card">
+    <h2>➕ AGREGAR SUELDO</h2>
+    <div class="row2">
+      <div><label>Fecha</label><input id="su-fecha" type="date"></div>
+      <div><label>Sucursal</label>
+        <select id="su-sucursal"><option>Cervecería</option><option>Live</option></select>
+      </div>
+    </div>
+    <div class="row2">
+      <div><label>Nombre / puesto</label><input id="su-nombre" type="text" placeholder="Ej. Cocina"></div>
+      <div><label>Monto</label><input id="su-monto" type="number" inputmode="decimal" placeholder="0.00"></div>
+    </div>
+    <button id="btn-sueldo">GUARDAR SUELDO</button>
+    <p class="err" id="su-err"></p>
+  </div>
+
+  <div class="card">
+    <h2>💵 SUELDOS DE LA SEMANA</h2>
+    <div id="lista-sueldos"><p class="vacio">Cargando…</p></div>
+  </div>
+</div>
+
+<script>
+const SUPABASE_URL = 'https://fhcpiydgsdsjvlrfvisg.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZoY3BpeWRnc2RzanZscmZ2aXNnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY3MDU3NjUsImV4cCI6MjExMjI4MTc2NX0.XDNX4A5xUuX-vscMJTUelJYgxkQtBNk0XfZbbiqb_Fw';
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+const $ = id => document.getElementById(id);
+const fmt = n => '$' + Number(n || 0).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+let semOffset = 0;
+
+function ymd(d) {
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+function domingoDe(offset) {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() - d.getDay() + offset * 7);
+  return d;
+}
+function rangoSemana() {
+  const ini = domingoDe(semOffset);
+  const fin = new Date(ini); fin.setDate(fin.getDate() + 6);
+  return { ini, fin, iniS: ymd(ini), finS: ymd(fin) };
+}
+function fechaBonita(iso) {
+  const d = new Date(iso + 'T12:00:00');
+  return DIAS[d.getDay()] + ' ' + d.getDate() + ' ' + MESES[d.getMonth()];
+}
+
+// ---------- Sesión ----------
+async function revisarSesion() {
+  const { data } = await sb.auth.getSession();
+  if (data.session) { $('vista-login').classList.add('oculto'); $('vista-app').classList.remove('oculto'); cargarTodo(); }
+  else { $('vista-login').classList.remove('oculto'); $('vista-app').classList.add('oculto'); }
+}
+$('btn-entrar').onclick = async () => {
+  $('login-err').textContent = '';
+  const { error } = await sb.auth.signInWithPassword({ email: $('login-email').value.trim(), password: $('login-pass').value });
+  if (error) { $('login-err').textContent = 'No se pudo entrar: revisa correo y contraseña.'; return; }
+  revisarSesion();
+};
+$('btn-crear').onclick = async () => {
+  $('login-err').textContent = '';
+  const email = $('login-email').value.trim(), pass = $('login-pass').value;
+  if (!email || pass.length < 6) { $('login-err').textContent = 'Escribe tu correo y una contraseña de 6+ caracteres.'; return; }
+  const { error } = await sb.auth.signUp({ email, password: pass });
+  if (error) { $('login-err').textContent = 'No se pudo crear la cuenta: ' + error.message; return; }
+  const { error: e2 } = await sb.auth.signInWithPassword({ email, password: pass });
+  if (e2) { $('login-err').textContent = 'Cuenta creada. Revisa tu correo para confirmarla y luego entra.'; return; }
+  revisarSesion();
+};
+$('btn-salir').onclick = async () => { await sb.auth.signOut(); revisarSesion(); };
+
+// ---------- Datos ----------
+async function cargarTodo() {
+  const { ini, fin, iniS, finS } = rangoSemana();
+  $('sem-lbl').textContent = 'Dom ' + ini.getDate() + ' ' + MESES[ini.getMonth()] + ' — Sáb ' + fin.getDate() + ' ' + MESES[fin.getMonth()];
+  const [cortes, sueldos, gastos] = await Promise.all([
+    sb.from('cortes_sucursal').select('*').gte('fecha', iniS).lte('fecha', finS).order('fecha', { ascending: false }).order('created_at', { ascending: false }),
+    sb.from('sueldos_sucursal').select('*').gte('fecha', iniS).lte('fecha', finS).order('fecha', { ascending: false }).order('created_at', { ascending: false }),
+    sb.from('gastos_sucursal').select('*').gte('fecha', iniS).lte('fecha', finS)
+  ]);
+  const C = cortes.data || [], S = sueldos.data || [], G = gastos.data || [];
+  const suma = (arr, suc, campo) => arr.filter(x => x.sucursal === suc).reduce((a, x) => a + Number(x[campo] || 0), 0);
+  const vC = suma(C, 'Cervecería', 'total'), vL = suma(C, 'Live', 'total');
+  const gC = suma(G, 'Cervecería', 'monto'), gL = suma(G, 'Live', 'monto');
+  const sC = suma(S, 'Cervecería', 'monto'), sL = suma(S, 'Live', 'monto');
+  $('c-ventas').textContent = fmt(vC); $('c-gastos').textContent = fmt(gC); $('c-sueldos').textContent = fmt(sC); $('c-resultado').textContent = fmt(vC - gC - sC);
+  $('l-ventas').textContent = fmt(vL); $('l-gastos').textContent = fmt(gL); $('l-sueldos').textContent = fmt(sL); $('l-resultado').textContent = fmt(vL - gL - sL);
+  const tv = vC + vL, tg = gC + gL, ts = sC + sL;
+  $('gen-resultado').textContent = fmt(tv - tg - ts);
+  $('gen-detalle').textContent = 'Ventas ' + fmt(tv) + ' − Gastos ' + fmt(tg) + ' − Sueldos ' + fmt(ts);
+
+  $('lista-cortes').innerHTML = C.length ? C.map(c =>
+    '<div class="item"><div class="info">' +
+    '<span class="fecha">' + fechaBonita(c.fecha) + '</span>' +
+    '<span class="chip ' + (c.sucursal === 'Live' ? 'live' : 'cerv') + '">' + c.sucursal.toUpperCase() + '</span>' +
+    '<div class="monto">' + fmt(c.total) + '</div>' +
+    '<div class="detalle">Efectivo ' + fmt(c.efectivo) + ' · Tarjeta ' + fmt(c.tarjeta) + (c.nota ? ' · ' + c.nota : '') + '</div>' +
+    '</div><button class="del" onclick="borrarCorte(' + c.id + ')">✕</button></div>').join('')
+    : '<p class="vacio">Sin cortes registrados esta semana.</p>';
+
+  $('lista-sueldos').innerHTML = S.length ? S.map(s =>
+    '<div class="item"><div class="info">' +
+    '<span class="fecha">' + fechaBonita(s.fecha) + '</span>' +
+    '<span class="chip ' + (s.sucursal === 'Live' ? 'live' : 'cerv') + '">' + s.sucursal.toUpperCase() + '</span>' +
+    '<div class="monto">' + fmt(s.monto) + '</div>' +
+    '<div class="detalle">' + (s.nombre || '') + (s.nota ? ' · ' + s.nota : '') + '</div>' +
+    '</div><button class="del" onclick="borrarSueldo(' + s.id + ')">✕</button></div>').join('')
+    : '<p class="vacio">Sin sueldos registrados esta semana.</p>';
+}
+
+$('sem-antes').onclick = () => { semOffset--; cargarTodo(); };
+$('sem-despues').onclick = () => { semOffset++; cargarTodo(); };
+
+$('btn-corte').onclick = async () => {
+  $('ct-err').textContent = '';
+  const total = parseFloat($('ct-total').value);
+  if (!$('ct-fecha').value || isNaN(total)) { $('ct-err').textContent = 'Falta la fecha o el total.'; return; }
+  const { error } = await sb.from('cortes_sucursal').insert({
+    sucursal: $('ct-sucursal').value, fecha: $('ct-fecha').value, total,
+    efectivo: parseFloat($('ct-efectivo').value) || 0,
+    tarjeta: parseFloat($('ct-tarjeta').value) || 0,
+    nota: $('ct-nota').value.trim() || null
+  });
+  if (error) { $('ct-err').textContent = 'No se guardó: ' + error.message; return; }
+  $('ct-total').value = ''; $('ct-efectivo').value = ''; $('ct-tarjeta').value = ''; $('ct-nota').value = '';
+  cargarTodo();
+};
+$('btn-sueldo').onclick = async () => {
+  $('su-err').textContent = '';
+  const monto = parseFloat($('su-monto').value);
+  if (!$('su-fecha').value || isNaN(monto)) { $('su-err').textContent = 'Falta la fecha o el monto.'; return; }
+  const { error } = await sb.from('sueldos_sucursal').insert({
+    sucursal: $('su-sucursal').value, fecha: $('su-fecha').value,
+    nombre: $('su-nombre').value.trim() || null, monto
+  });
+  if (error) { $('su-err').textContent = 'No se guardó: ' + error.message; return; }
+  $('su-nombre').value = ''; $('su-monto').value = '';
+  cargarTodo();
+};
+async function borrarCorte(id) { if (!confirm('¿Borrar este corte?')) return; await sb.from('cortes_sucursal').delete().eq('id', id); cargarTodo(); }
+async function borrarSueldo(id) { if (!confirm('¿Borrar este sueldo?')) return; await sb.from('sueldos_sucursal').delete().eq('id', id); cargarTodo(); }
+
+const hoy = ymd(new Date());
+$('ct-fecha').value = hoy; $('su-fecha').value = hoy;
+revisarSesion();
+</script>
+</body>
+</html>
