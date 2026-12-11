@@ -253,9 +253,8 @@
       <div><label>Tipo</label>
         <select id="cn-tipo"><option value="consumo">🎟️ Consumo</option><option value="adelanto">💵 Adelanto</option></select>
       </div>
-      <div><label>Trabajador</label><input id="cn-nombre" type="text" placeholder="Ej. KEVIN" list="cn-nombres"></div>
+      <div><label>Trabajador</label><select id="cn-nombre"></select></div>
     </div>
-    <datalist id="cn-nombres"></datalist>
     <div class="row2">
       <div><label>Monto</label><input id="cn-monto" type="number" inputmode="decimal" placeholder="0.00"></div>
       <div><label>Nota (opcional)</label><input id="cn-nota" type="text" placeholder="Ej. 2 cervezas y cena"></div>
@@ -428,10 +427,19 @@ async function cargarTodo() {
   renderGrid();
   cargarRoster();
 }
+function llenarTrabajadoresConsumo() {
+  const suc = $('cn-sucursal').value;
+  const set = new Map();
+  ROSTER.filter(r => r.sucursal === suc).forEach(r => set.set(r.nombre, areaKey(r.area)));
+  ULT_S.filter(s => s.sucursal === suc && s.nombre).forEach(s => { const n = s.nombre.toUpperCase(); if (!set.has(n)) set.set(n, areaKey(s.area)); });
+  const prev = $('cn-nombre').value;
+  const arr = [...set.entries()].sort((a, b) => (areaOrden(a[1]) - areaOrden(b[1])) || a[0].localeCompare(b[0]));
+  $('cn-nombre').innerHTML = arr.length ? arr.map(([n]) => '<option>' + n + '</option>').join('') : '<option value="">(sin trabajadores)</option>';
+  if (prev && set.has(prev)) $('cn-nombre').value = prev;
+}
 function renderConsumos() {
   const cont = $('lista-consumos');
-  const nombres = [...new Set([...ROSTER.map(r => r.nombre), ...ULT_S.map(s => (s.nombre || '').toUpperCase())])].sort();
-  $('cn-nombres').innerHTML = nombres.map(n => '<option value="' + n + '">').join('');
+  llenarTrabajadoresConsumo();
   const listaCons = ULT_CONS.filter(x => x.sucursal === gridSuc);
   if (!listaCons.length) { cont.innerHTML = '<p class="vacio">Sin consumos ni adelantos de ' + gridSuc + ' esta semana.</p>'; return; }
   const grupos = {};
@@ -629,8 +637,9 @@ async function toggleDia(chk, nombre, fecha, monto, idExistente, area) {
   }
   cargarTodo();
 }
-$('f-cerv').onclick = () => { gridSuc = 'Cervecería'; $('f-cerv').classList.add('activo'); $('f-live').classList.remove('activo'); cargarTodo(); };
-$('f-live').onclick = () => { gridSuc = 'Live'; $('f-live').classList.add('activo'); $('f-cerv').classList.remove('activo'); cargarTodo(); };
+$('f-cerv').onclick = () => { gridSuc = 'Cervecería'; $('f-cerv').classList.add('activo'); $('f-live').classList.remove('activo'); $('cn-sucursal').value = 'Cervecería'; cargarTodo(); };
+$('f-live').onclick = () => { gridSuc = 'Live'; $('f-live').classList.add('activo'); $('f-cerv').classList.remove('activo'); $('cn-sucursal').value = 'Live'; cargarTodo(); };
+$('cn-sucursal').onchange = () => llenarTrabajadoresConsumo();
 $('grid-agregar').onclick = async () => {
   const nom = $('grid-nuevo').value.trim().toUpperCase();
   const m = parseFloat($('grid-nuevo-monto').value);
@@ -670,6 +679,7 @@ async function cargarRoster() {
     }
   });
   ROSTER = Object.values(vistos).sort((a, b) => a.nombre.localeCompare(b.nombre));
+  llenarTrabajadoresConsumo();
   renderRoster();
   renderGrid();
 }
