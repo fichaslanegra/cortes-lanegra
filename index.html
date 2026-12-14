@@ -196,9 +196,8 @@
       <div><label>Efectivo</label><input id="ct-efectivo" type="number" inputmode="decimal" placeholder="0.00"></div>
       <div><label>Tarjeta</label><input id="ct-tarjeta" type="number" inputmode="decimal" placeholder="0.00"></div>
     </div>
-    <div class="row2">
+    <div>
       <div><label>Propina del día</label><input id="ct-propina" type="number" inputmode="decimal" placeholder="0.00"></div>
-      <div><label>Trabajadores del día</label><input id="ct-trabajadores" type="number" inputmode="numeric" placeholder="Ej. 4"></div>
     </div>
     <div class="row2">
       <div><label>💳 Corte de terminal</label><input id="ct-terminal" type="number" inputmode="decimal" placeholder="0.00"></div>
@@ -369,6 +368,8 @@ async function cargarTodo() {
   $('gen-resultado').textContent = fmt(tv - tg - ts);
   $('gen-detalle').textContent = 'Ventas ' + fmt(tv) + ' − Gastos ' + fmt(tg) + ' − Sueldos ' + fmt(ts);
 
+  const trabDia = {};
+  S.forEach(s => { const k = s.fecha + '|' + s.sucursal; trabDia[k] = (trabDia[k] || 0) + 1; });
   const CF = C.filter(c => c.sucursal === gridSuc);
   $('lista-cortes').innerHTML = CF.length ? CF.map(c =>
     '<div class="item">' +
@@ -379,7 +380,7 @@ async function cargarTodo() {
     (Number(c.total) === 0 && c.foto_url ? '<span class="pend">⏳ POR TRANSCRIBIR</span>' : '') +
     '<div class="monto">' + fmt(c.total) + '</div>' +
     '<div class="detalle">Efectivo ' + fmt(c.efectivo) + ' · Tarjeta ' + fmt(c.tarjeta) + (c.nota ? ' · ' + c.nota : '') + '</div>' +
-    (Number(c.propina) > 0 ? '<div class="detalle">💰 Propina ' + fmt(c.propina) + (c.trabajadores ? ' ÷ ' + c.trabajadores + ' trabajadores = <b>' + fmt(Number(c.propina) / Number(c.trabajadores)) + ' c/u</b>' : ' · (falta # de trabajadores)') + '</div>' : '') +
+    (Number(c.propina) > 0 ? '<div class="detalle">💰 Propina ' + fmt(c.propina) + (trabDia[c.fecha + '|' + c.sucursal] ? ' ÷ ' + trabDia[c.fecha + '|' + c.sucursal] + ' trabajadores (cuadrícula) = <b>' + fmt(Number(c.propina) / trabDia[c.fecha + '|' + c.sucursal]) + ' c/u</b>' : ' · (sin marcas en la cuadrícula)') + '</div>' : '') +
     (c.terminal != null ? '<div class="detalle">💳 Terminal ' + fmt(c.terminal) + '</div>' : '') +
     (c.terminal != null ? '<div class="detalle">💵 <b>Efectivo esperado: ' + fmt(Number(c.total || 0) + Number(c.propina || 0) - Number(c.terminal || 0) - G.filter(g => g.fecha === c.fecha && g.sucursal === c.sucursal && g.tipo !== 'semana').reduce((a, g) => a + Number(g.monto || 0), 0)) + '</b> (corte + propinas − terminal − gastos de caja del día)</div>' : '') +
     '</div><button class="del" onclick="borrarCorte(' + c.id + ')">✕</button></div>').join('')
@@ -401,7 +402,7 @@ async function cargarTodo() {
     const prop = Number(c.propina || 0);
     if (prop <= 0) return;
     const delDia = S.filter(s => s.fecha === c.fecha && s.sucursal === c.sucursal);
-    const divisor = Number(c.trabajadores) || delDia.length;
+    const divisor = delDia.length;
     if (!divisor) return;
     const parte = prop / divisor;
     delDia.forEach(s => {
@@ -508,12 +509,11 @@ $('btn-corte').onclick = async () => {
     propina: parseFloat($('ct-propina').value) || 0,
     propina_tarjeta: parseFloat($('ct-propinatar').value) || 0,
     terminal: parseFloat($('ct-terminal').value) || null,
-    trabajadores: parseInt($('ct-trabajadores').value) || null,
     nota: $('ct-nota').value.trim() || (fotoUrl && isNaN(total) ? '⏳ Por transcribir' : null),
     foto_url: fotoUrl
   });
   if (error) { $('ct-err').textContent = 'No se guardó: ' + error.message; return; }
-  $('ct-total').value = ''; $('ct-efectivo').value = ''; $('ct-tarjeta').value = ''; $('ct-nota').value = ''; $('ct-foto').value = ''; $('ct-propina').value = ''; $('ct-trabajadores').value = ''; $('ct-terminal').value = ''; $('ct-propinatar').value = '';
+  $('ct-total').value = ''; $('ct-efectivo').value = ''; $('ct-tarjeta').value = ''; $('ct-nota').value = ''; $('ct-foto').value = ''; $('ct-propina').value = ''; $('ct-terminal').value = ''; $('ct-propinatar').value = '';
   cargarTodo();
 };
 $('btn-consumo').onclick = async () => {
