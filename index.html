@@ -52,7 +52,7 @@
   .oculto { display: none; }
   .err { color: #ff8080; font-size: 13.5px; margin-top: 10px; text-align: center; }
   .salir { background: none; border: 1px solid #3a3a44; color: #ccc; width: auto; padding: 7px 12px; font-size: 13px; margin: 0; }
-  .topbar { display: flex; justify-content: flex-end; margin-bottom: 6px; }
+  .topbar { display: flex; justify-content: flex-end; gap: 8px; margin-bottom: 6px; }
   .banda { width: 100%; height: 14px; object-fit: cover; border-radius: 6px; margin-top: 10px; }
   .desp-head { display: flex; justify-content: space-between; align-items: center; cursor: pointer; }
   .desp-head h2 { margin-bottom: 0; }
@@ -113,7 +113,7 @@
 </div>
 
 <div id="vista-app" class="oculto">
-  <div class="topbar"><button class="salir" id="btn-salir">Cerrar sesión</button></div>
+  <div class="topbar"><button class="salir" id="btn-actualizar">🔄 Actualizar</button><button class="salir" id="btn-salir">Cerrar sesión</button></div>
   <div class="logos">
     <img class="cerv" src="logo_cerveceria_blanco.png" alt="LANEGRA Cervecería">
     <div class="div"></div>
@@ -351,6 +351,7 @@ $('btn-crear').onclick = async () => {
   revisarSesion();
 };
 $('btn-salir').onclick = async () => { await sb.auth.signOut(); revisarSesion(); };
+$('btn-actualizar').onclick = () => { location.href = location.pathname + '?v=' + Date.now(); };
 
 // ---------- Datos ----------
 async function cargarTodo() {
