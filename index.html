@@ -31,6 +31,10 @@
   .suc-card.cerv { border-top: 5px solid #ff8c1a; }
   .suc-card.live { border-top: 5px solid #37d67a; }
   .suc-card h3 { font-size: 15px; margin-bottom: 8px; }
+  .suc-card.pagado { background: rgba(214, 48, 49, .13); border-color: rgba(214, 48, 49, .55); }
+  .pagado-tag { display: inline-block; background: #d63031; color: #fff; font-weight: 800; letter-spacing: 2px; padding: 3px 12px; border-radius: 999px; font-size: 13px; }
+  .pagar-btn { background: #2e7d32; color: #fff; border: none; padding: 8px 18px; border-radius: 999px; font-weight: 700; font-size: 14px; cursor: pointer; }
+  .deshacer-btn { background: transparent; color: #ff8a80; border: 1px solid rgba(214,48,49,.6); padding: 5px 12px; border-radius: 999px; cursor: pointer; margin-left: 8px; }
   .linea { display: flex; justify-content: space-between; font-size: 14px; padding: 3px 0; color: #ddd; }
   .linea.total { border-top: 1px solid #3a3a44; margin-top: 6px; padding-top: 8px; font-weight: 800; font-size: 16px; color: #fff; }
   .general { background: linear-gradient(135deg, #23232b, #15151a); border: 1px solid #ffd75e55; border-radius: 14px; padding: 16px; margin-bottom: 14px; text-align: center; }
@@ -125,9 +129,19 @@
   </div>
 
   <div class="general">
-    <div style="font-size:13px; letter-spacing:2px; color:#ccc;">RESULTADO GENERAL DE LA SEMANA</div>
-    <div class="monto" id="gen-resultado">$0</div>
-    <div style="font-size:13px; color:#aaa;" id="gen-detalle">Ventas $0 − Gastos $0 − Sueldos $0</div>
+    <div style="font-size:13px; letter-spacing:2px; color:#ccc;">RESULTADO DE LA SEMANA POR SUCURSAL</div>
+    <div style="display:flex; gap:12px; margin-top:10px;">
+      <div style="flex:1; min-width:0;">
+        <div style="font-size:13px; color:#ffb066;">🍺 CERVECERÍA</div>
+        <div class="monto" id="gen-cerv" style="font-size:25px;">$0</div>
+        <div style="font-size:12px; color:#aaa;" id="gen-cerv-det">Ventas $0 − Gastos $0 − Sueldos $0</div>
+      </div>
+      <div style="flex:1; min-width:0;">
+        <div style="font-size:13px; color:#7de2a8;">🎤 LIVE</div>
+        <div class="monto" id="gen-live" style="font-size:25px;">$0</div>
+        <div style="font-size:12px; color:#aaa;" id="gen-live-det">Ventas $0 − Gastos $0 − Sueldos $0</div>
+      </div>
+    </div>
   </div>
 
   <div class="resumen">
@@ -342,13 +356,14 @@ $('btn-salir').onclick = async () => { await sb.auth.signOut(); revisarSesion();
 async function cargarTodo() {
   const { ini, fin, iniS, finS } = rangoSemana();
   $('sem-lbl').textContent = 'Dom ' + ini.getDate() + ' ' + MESES[ini.getMonth()] + ' — Sáb ' + fin.getDate() + ' ' + MESES[fin.getMonth()];
-  const [cortes, sueldos, gastos, trabA, consumos, caja] = await Promise.all([
+  const [cortes, sueldos, gastos, trabA, consumos, caja, pagos] = await Promise.all([
     sb.from('cortes_sucursal').select('*').gte('fecha', iniS).lte('fecha', finS).order('fecha', { ascending: false }).order('created_at', { ascending: false }),
     sb.from('sueldos_sucursal').select('*').gte('fecha', iniS).lte('fecha', finS).order('fecha', { ascending: false }).order('created_at', { ascending: false }),
     sb.from('gastos_sucursal').select('*').gte('fecha', iniS).lte('fecha', finS),
     sb.from('trabajadores').select('nombre, ambas'),
     sb.from('consumos_sucursal').select('*').gte('fecha', iniS).lte('fecha', finS).order('fecha', { ascending: true }).order('created_at', { ascending: true }),
-    sb.from('caja_dia').select('*').gte('fecha', iniS).lte('fecha', finS)
+    sb.from('caja_dia').select('*').gte('fecha', iniS).lte('fecha', finS),
+    sb.from('pagos_persona').select('*').eq('semana', iniS)
   ]);
   const C = cortes.data || [], S = sueldos.data || [], G = gastos.data || [];
   ULT_CONS = consumos.data || [];
@@ -356,6 +371,8 @@ async function cargarTodo() {
   ULT_C = C; ULT_G = G;
   const AMBAS_SET = new Set((trabA.data || []).filter(t => t.ambas && t.nombre).map(t => t.nombre.toUpperCase()));
   ULT_S = S;
+  ULT_PAGOS = {};
+  (pagos.data || []).forEach(r => { ULT_PAGOS[r.clave] = true; });
   const suma = (arr, suc, campo) => arr.filter(x => x.sucursal === suc).reduce((a, x) => a + Number(x[campo] || 0), 0);
   const vC = suma(C, 'Cervecería', 'total'), vL = suma(C, 'Live', 'total');
   const gC = suma(G, 'Cervecería', 'monto'), gL = suma(G, 'Live', 'monto');
@@ -364,9 +381,10 @@ async function cargarTodo() {
   $('c-ventas').textContent = fmt(vC); $('c-terminal').textContent = fmt(tC); $('c-gastos').textContent = fmt(gC); $('c-sueldos').textContent = fmt(sC); $('c-resultado').textContent = fmt(vC - gC - sC);
   $('l-ventas').textContent = fmt(vL); $('l-terminal').textContent = fmt(tL); $('l-gastos').textContent = fmt(gL); $('l-sueldos').textContent = fmt(sL); $('l-resultado').textContent = fmt(vL - gL - sL);
   renderCalc(C, G);
-  const tv = vC + vL, tg = gC + gL, ts = sC + sL;
-  $('gen-resultado').textContent = fmt(tv - tg - ts);
-  $('gen-detalle').textContent = 'Ventas ' + fmt(tv) + ' − Gastos ' + fmt(tg) + ' − Sueldos ' + fmt(ts);
+  $('gen-cerv').textContent = fmt(vC - gC - sC);
+  $('gen-cerv-det').textContent = 'Ventas ' + fmt(vC) + ' − Gastos ' + fmt(gC) + ' − Sueldos ' + fmt(sC);
+  $('gen-live').textContent = fmt(vL - gL - sL);
+  $('gen-live-det').textContent = 'Ventas ' + fmt(vL) + ' − Gastos ' + fmt(gL) + ' − Sueldos ' + fmt(sL);
 
   const trabDia = {};
   S.forEach(s => { const k = s.fecha + '|' + s.sucursal; trabDia[k] = (trabDia[k] || 0) + 1; });
@@ -428,15 +446,18 @@ async function cargarTodo() {
     const consList = ULT_CONS.filter(x => (x.nombre || '').toUpperCase() === p.nombre && (p.sucursal === 'AMBAS' || x.sucursal === p.sucursal));
     const consP = consList.filter(x => x.tipo !== 'adelanto').reduce((a, x) => a + Number(x.monto || 0), 0);
     const adelP = consList.filter(x => x.tipo === 'adelanto').reduce((a, x) => a + Number(x.monto || 0), 0);
+    const clave = p.nombre + '|' + (p.sucursal === 'AMBAS' ? 'AMBAS' : p.sucursal);
+    const pagado = !!ULT_PAGOS[clave];
     const ak = areaKey(p.area);
     let head = '';
     if (ak !== ultAreaP) { ultAreaP = ak; head = '<div class="area-head">' + areaLabel(ak) + '</div>'; }
-    return head + '<div class="suc-card ' + (p.sucursal === 'Live' ? 'live' : 'cerv') + '" style="margin-bottom:10px;">' +
-      '<h3>' + p.nombre + ' <span class="chip ' + (p.sucursal === 'Live' ? 'live' : 'cerv') + '">' + (p.sucursal === 'AMBAS' ? '⇄ AMBAS SUCURSALES' : p.sucursal.toUpperCase()) + '</span></h3>' +
+    return head + '<div class="suc-card ' + (p.sucursal === 'Live' ? 'live' : 'cerv') + (pagado ? ' pagado' : '') + '" style="margin-bottom:10px;">' +
+      '<h3>' + p.nombre + ' <span class="chip ' + (p.sucursal === 'Live' ? 'live' : 'cerv') + '">' + (p.sucursal === 'AMBAS' ? '⇄ AMBAS SUCURSALES' : p.sucursal.toUpperCase()) + '</span>' + (pagado ? ' <span class="pagado-tag">PAGADO</span>' : '') + '</h3>' +
       lineas +
       (consP ? '<div class="linea"><span>🎟️ Consumos de la semana</span><span>− ' + fmt(consP) + '</span></div>' : '') +
       (adelP ? '<div class="linea"><span>💵 Adelantos</span><span>− ' + fmt(adelP) + '</span></div>' : '') +
-      '<div class="linea total"><span>TOTAL A PAGAR</span><span>' + fmt(totS + totP - consP - adelP) + '</span></div></div>';
+      '<div class="linea total"><span>' + (pagado ? 'TOTAL PAGADO' : 'TOTAL A PAGAR') + '</span><span>' + fmt(totS + totP - consP - adelP) + '</span></div>' +
+      '<div style="margin-top:10px; text-align:right;">' + (pagado ? '<button class="deshacer-btn" onclick="desmarcarPagado(\'' + clave + '\')">Deshacer pago</button>' : '<button class="pagar-btn" onclick="marcarPagado(\'' + clave + '\', \'' + p.nombre.replace(/'/g, '') + '\')">💵 PAGAR</button>') + '</div></div>';
   }).join('')
     : '<p class="vacio">Sin sueldos esta semana.</p>';
 
@@ -557,6 +578,7 @@ let ULT_S = [];
 let ULT_CONS = [];
 let ULT_CAJA = [];
 let ULT_C = [], ULT_G = [];
+let ULT_PAGOS = {};
 let calcDia = null;
 function renderCalc(C, G) {
   const { ini } = rangoSemana();
@@ -802,6 +824,19 @@ async function agregarExtra(nombre, sucursal, fecha) {
 }
 
 async function borrarCorte(id) { if (!confirm('¿Borrar este corte?')) return; await sb.from('cortes_sucursal').delete().eq('id', id); cargarTodo(); }
+async function marcarPagado(clave, nombre) {
+  const { iniS } = rangoSemana();
+  const { error } = await sb.from('pagos_persona').upsert({ clave, nombre, semana: iniS }, { onConflict: 'clave,semana' });
+  if (error) { alert('No se pudo marcar el pago: ' + error.message); return; }
+  cargarTodo();
+}
+async function desmarcarPagado(clave) {
+  if (!confirm('¿Quitar la marca de PAGADO?')) return;
+  const { iniS } = rangoSemana();
+  const { error } = await sb.from('pagos_persona').delete().eq('clave', clave).eq('semana', iniS);
+  if (error) { alert('No se pudo quitar la marca: ' + error.message); return; }
+  cargarTodo();
+}
 async function borrarSueldo(id) { if (!confirm('¿Borrar este sueldo?')) return; await sb.from('sueldos_sucursal').delete().eq('id', id); cargarTodo(); }
 
 const hoy = ymd(new Date());
