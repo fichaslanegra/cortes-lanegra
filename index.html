@@ -651,7 +651,7 @@ function renderGrid() {
   const datos = datosGrid();
   const hoyS = ymd(new Date());
   const lista = Object.keys(datos).sort((a, b) => (areaOrden(datos[a].area) - areaOrden(datos[b].area)) || a.localeCompare(b));
-  let html = '<table class="grid"><tr><th class="nom">Trabajador</th>' + dias.map((d, i) => '<th' + (ymd(d) === hoyS ? ' class="hoy"' : '') + '>' + letras[i] + '<br>' + d.getDate() + '</th>').join('') + '</tr>';
+  let html = '<table class="grid"><tr><th class="nom">Trabajador</th>' + dias.map(d => '<th' + (ymd(d) === hoyS ? ' class="hoy"' : '') + '>' + letras[d.getDay()] + '<br>' + d.getDate() + '</th>').join('') + '</tr>';
   if (!lista.length) html += '<tr><td colspan="8" class="vacio">Sin trabajadores en esta sucursal todavía.</td></tr>';
   let ultArea = null;
   let grupos = 0;
