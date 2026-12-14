@@ -120,7 +120,7 @@
     <img class="live" src="logo_live_blanco.png" alt="LANEGRA Live">
   </div>
   <h1>CORTES</h1>
-  <p class="sub">Corte diario · semana domingo a sábado</p>
+  <p class="sub">Corte diario · semana lunes a domingo</p>
 
   <div class="semana-nav">
     <button id="sem-antes">◀ Antes</button>
@@ -258,7 +258,7 @@
   </div>
 
   <div class="card">
-    <h2>🧾 TOTAL POR PERSONA — PARA PAGAR EL SÁBADO</h2>
+    <h2>🧾 TOTAL POR PERSONA — PARA PAGAR EL DOMINGO</h2>
     <div id="totales-persona"><p class="vacio">Cargando…</p></div>
   </div>
 
@@ -307,14 +307,14 @@ let semOffset = 0;
 function ymd(d) {
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 }
-function domingoDe(offset) {
+function lunesDe(offset) {
   const d = new Date();
   d.setHours(0, 0, 0, 0);
-  d.setDate(d.getDate() - d.getDay() + offset * 7);
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + offset * 7);
   return d;
 }
 function rangoSemana() {
-  const ini = domingoDe(semOffset);
+  const ini = lunesDe(semOffset);
   const fin = new Date(ini); fin.setDate(fin.getDate() + 6);
   return { ini, fin, iniS: ymd(ini), finS: ymd(fin) };
 }
@@ -356,7 +356,7 @@ $('btn-actualizar').onclick = () => { location.href = location.pathname + '?v=' 
 // ---------- Datos ----------
 async function cargarTodo() {
   const { ini, fin, iniS, finS } = rangoSemana();
-  $('sem-lbl').textContent = 'Dom ' + ini.getDate() + ' ' + MESES[ini.getMonth()] + ' — Sáb ' + fin.getDate() + ' ' + MESES[fin.getMonth()];
+  $('sem-lbl').textContent = 'Lun ' + ini.getDate() + ' ' + MESES[ini.getMonth()] + ' — Dom ' + fin.getDate() + ' ' + MESES[fin.getMonth()];
   const [cortes, sueldos, gastos, trabA, consumos, caja, pagos] = await Promise.all([
     sb.from('cortes_sucursal').select('*').gte('fecha', iniS).lte('fecha', finS).order('fecha', { ascending: false }).order('created_at', { ascending: false }),
     sb.from('sueldos_sucursal').select('*').gte('fecha', iniS).lte('fecha', finS).order('fecha', { ascending: false }).order('created_at', { ascending: false }),
