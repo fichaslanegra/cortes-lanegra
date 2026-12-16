@@ -262,6 +262,17 @@
     <div id="totales-persona"><p class="vacio">Cargando…</p></div>
   </div>
 
+  <div class="card" id="card-aguinaldos" style="margin-top:14px; display:none;">
+    <h2>🎄 AGUINALDOS 2026</h2>
+    <div id="lista-aguinaldos"></div>
+    <div class="row" style="margin-top:10px;">
+      <div><input id="ag-nombre" type="text" placeholder="Nombre"></div>
+      <div><input id="ag-monto" type="number" inputmode="decimal" placeholder="Monto"></div>
+    </div>
+    <button class="btn alt" id="btn-aguinaldo" style="margin-top:8px;">➕ Agregar aguinaldo</button>
+    <p class="err" id="ag-err"></p>
+  </div>
+
   <div class="card" id="card-consumo">
     <div class="desp-head" onclick="toggleDesp('card-consumo')">
       <h2>🎟️ CONSUMOS Y 💵 ADELANTOS</h2><span class="desp-flecha">▼</span>
@@ -357,14 +368,15 @@ $('btn-actualizar').onclick = () => { location.href = location.pathname + '?v=' 
 async function cargarTodo() {
   const { ini, fin, iniS, finS } = rangoSemana();
   $('sem-lbl').textContent = 'Lun ' + ini.getDate() + ' ' + MESES[ini.getMonth()] + ' — Dom ' + fin.getDate() + ' ' + MESES[fin.getMonth()];
-  const [cortes, sueldos, gastos, trabA, consumos, caja, pagos] = await Promise.all([
+  const [cortes, sueldos, gastos, trabA, consumos, caja, pagos, agui] = await Promise.all([
     sb.from('cortes_sucursal').select('*').gte('fecha', iniS).lte('fecha', finS).order('fecha', { ascending: false }).order('created_at', { ascending: false }),
     sb.from('sueldos_sucursal').select('*').gte('fecha', iniS).lte('fecha', finS).order('fecha', { ascending: false }).order('created_at', { ascending: false }),
     sb.from('gastos_sucursal').select('*').gte('fecha', iniS).lte('fecha', finS),
     sb.from('trabajadores').select('nombre, ambas'),
     sb.from('consumos_sucursal').select('*').gte('fecha', iniS).lte('fecha', finS).order('fecha', { ascending: true }).order('created_at', { ascending: true }),
     sb.from('caja_dia').select('*').gte('fecha', iniS).lte('fecha', finS),
-    sb.from('pagos_persona').select('*').eq('semana', iniS)
+    sb.from('pagos_persona').select('*').eq('semana', iniS),
+    sb.from('aguinaldos').select('*').eq('anio', 2026).order('id')
   ]);
   const C = cortes.data || [], S = sueldos.data || [], G = gastos.data || [];
   ULT_CONS = consumos.data || [];
@@ -374,6 +386,7 @@ async function cargarTodo() {
   ULT_S = S;
   ULT_PAGOS = {};
   (pagos.data || []).forEach(r => { ULT_PAGOS[r.clave] = true; });
+  ULT_AG = agui.data || [];
   const suma = (arr, suc, campo) => arr.filter(x => x.sucursal === suc).reduce((a, x) => a + Number(x[campo] || 0), 0);
   const vC = suma(C, 'Cervecería', 'total'), vL = suma(C, 'Live', 'total');
   const gC = suma(G, 'Cervecería', 'monto'), gL = suma(G, 'Live', 'monto');
@@ -466,6 +479,7 @@ async function cargarTodo() {
 
   renderConsumos();
   renderGrid();
+  renderAguinaldos();
   cargarRoster();
 }
 function llenarTrabajadoresConsumo() {
@@ -505,6 +519,35 @@ async function borrarConsumo(id) {
   cargarTodo();
 }
 
+function renderAguinaldos() {
+  const card = $('card-aguinaldos');
+  if (!card) return;
+  const pendientes = ULT_AG.filter(a => !a.pagado).length;
+  if (!ULT_AG.length || pendientes === 0) { card.style.display = 'none'; return; }
+  card.style.display = '';
+  const rows = ULT_AG.filter(a => a.sucursal === gridSuc);
+  const tot = rows.reduce((a, x) => a + Number(x.monto || 0), 0);
+  const pag = rows.filter(x => x.pagado).reduce((a, x) => a + Number(x.monto || 0), 0);
+  $('lista-aguinaldos').innerHTML = (rows.length ? rows.map(a =>
+    '<div class="item"><div class="info"><span class="fecha">' + a.nombre + '</span><div class="monto">' + fmt(a.monto) + '</div></div>' +
+    (a.pagado ? '<span class="pagado-tag">PAGADO</span> <button class="deshacer-btn" onclick="pagarAguinaldo(' + a.id + ', false)">Deshacer</button>' : '<button class="pagar-btn" onclick="pagarAguinaldo(' + a.id + ', true)">💵 PAGAR</button>') + '</div>').join('') +
+    '<div class="linea total" style="margin-top:8px;"><span>Total ' + gridSuc + '</span><span>' + fmt(tot) + ' · pagado ' + fmt(pag) + ' · falta ' + fmt(tot - pag) + '</span></div>'
+    : '<p class="vacio">Sin aguinaldos de ' + gridSuc + '.</p>');
+}
+async function pagarAguinaldo(id, val) {
+  await sb.from('aguinaldos').update({ pagado: val }).eq('id', id);
+  cargarTodo();
+}
+
+$('btn-aguinaldo').onclick = async () => {
+  const nombre = $('ag-nombre').value.trim().toUpperCase();
+  const monto = parseFloat($('ag-monto').value);
+  if (!nombre || isNaN(monto)) { $('ag-err').textContent = 'Falta el nombre o el monto.'; return; }
+  const { error } = await sb.from('aguinaldos').insert({ sucursal: gridSuc, nombre, monto, anio: 2026 });
+  if (error) { $('ag-err').textContent = 'No se guardó: ' + error.message; return; }
+  $('ag-nombre').value = ''; $('ag-monto').value = ''; $('ag-err').textContent = '';
+  cargarTodo();
+};
 $('sem-antes').onclick = () => { semOffset--; cargarTodo(); };
 $('sem-despues').onclick = () => { semOffset++; cargarTodo(); };
 
@@ -582,6 +625,7 @@ let ULT_CONS = [];
 let ULT_CAJA = [];
 let ULT_C = [], ULT_G = [];
 let ULT_PAGOS = {};
+let ULT_AG = [];
 let calcDia = null;
 function renderCalc(C, G) {
   const { ini } = rangoSemana();
