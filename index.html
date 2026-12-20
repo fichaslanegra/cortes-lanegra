@@ -477,6 +477,7 @@ async function cargarTodo() {
     return head + '<div class="suc-card ' + (p.sucursal === 'Live' ? 'live' : 'cerv') + (pagado ? ' pagado' : '') + '" style="margin-bottom:10px;">' +
       '<h3>' + p.nombre + ' <span class="chip ' + (p.sucursal === 'Live' ? 'live' : 'cerv') + '">' + (p.sucursal === 'AMBAS' ? '⇄ AMBAS SUCURSALES' : p.sucursal.toUpperCase()) + '</span>' + (pagado ? ' <span class="pagado-tag">PAGADO</span>' : '') + '</h3>' +
       lineas +
+      '<div class="linea"><span>🧮 Total antes de consumos</span><span>' + fmt(totS + totP) + '</span></div>' +
       (consP ? '<div class="linea"><span>🎟️ Consumos de la semana</span><span>− ' + fmt(consP) + '</span></div>' : '') +
       (adelP ? '<div class="linea"><span>💵 Adelantos</span><span>− ' + fmt(adelP) + '</span></div>' : '') +
       (consList.length ? '<div class="linea"><span></span><span><button class="mini" onclick="var d=document.getElementById(\'cdet-' + (p.nombre + '|' + p.sucursal).replace(/[^A-Za-z0-9]/g, '') + '\'); d.style.display = (d.style.display === \'block\') ? \'none\' : \'block\';">🎟️ Desglosar ▾</button></span></div>' +
