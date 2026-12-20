@@ -376,8 +376,9 @@ async function cargarTodo() {
   const { ini, fin, iniS, finS } = rangoSemana();
   const rv = rangoVenta();
   $('sem-lbl').textContent = 'Pago: Dom ' + ini.getDate() + ' ' + MESES[ini.getMonth()] + ' — Sáb ' + fin.getDate() + ' ' + MESES[fin.getMonth()];
+  const uIni = iniS < rv.iniS ? iniS : rv.iniS, uFin = finS > rv.finS ? finS : rv.finS;
   const [cortes, sueldos, gastos, trabA, consumos, caja, pagos, agui] = await Promise.all([
-    sb.from('cortes_sucursal').select('*').gte('fecha', rv.iniS).lte('fecha', rv.finS).order('fecha', { ascending: false }).order('created_at', { ascending: false }),
+    sb.from('cortes_sucursal').select('*').gte('fecha', uIni).lte('fecha', uFin).order('fecha', { ascending: false }).order('created_at', { ascending: false }),
     sb.from('sueldos_sucursal').select('*').gte('fecha', iniS).lte('fecha', finS).order('fecha', { ascending: false }).order('created_at', { ascending: false }),
     sb.from('gastos_sucursal').select('*').gte('fecha', rv.iniS).lte('fecha', rv.finS),
     sb.from('trabajadores').select('nombre, ambas'),
@@ -386,7 +387,7 @@ async function cargarTodo() {
     sb.from('pagos_persona').select('*').eq('semana', iniS),
     sb.from('aguinaldos').select('*').eq('anio', 2026).order('id')
   ]);
-  const C = cortes.data || [], S = sueldos.data || [], G = gastos.data || [];
+  const Ctot = cortes.data || [], C = Ctot.filter(c => c.fecha >= rv.iniS && c.fecha <= rv.finS), S = sueldos.data || [], G = gastos.data || [];
   ULT_CONS = consumos.data || [];
   ULT_CAJA = caja.data || [];
   ULT_C = C; ULT_G = G;
@@ -438,7 +439,7 @@ async function cargarTodo() {
     if ((s.nota || '').toLowerCase().startsWith('extra')) { const dd = diaDe(porPersona[k], clave, s.fecha, s.sucursal); dd.extra += Number(s.monto || 0); dd.extraIds.push(s.id); }
     else diaDe(porPersona[k], clave, s.fecha, s.sucursal).sueldo += Number(s.monto || 0);
   });
-  C.forEach(c => {
+  Ctot.forEach(c => {
     const prop = Number(c.propina || 0);
     if (prop <= 0) return;
     const delDia = S.filter(s => s.fecha === c.fecha && s.sucursal === c.sucursal);
