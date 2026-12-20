@@ -120,7 +120,7 @@
     <img class="live" src="logo_live_blanco.png" alt="LANEGRA Live">
   </div>
   <h1>CORTES</h1>
-  <p class="sub">Corte diario · semana lunes a domingo</p>
+  <p class="sub">Corte diario · semana domingo a sábado</p>
 
   <div class="semana-nav">
     <button id="sem-antes">◀ Antes</button>
@@ -318,14 +318,14 @@ let semOffset = 0;
 function ymd(d) {
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 }
-function lunesDe(offset) {
+function domingoDe(offset) {
   const d = new Date();
   d.setHours(0, 0, 0, 0);
-  d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + offset * 7);
+  d.setDate(d.getDate() - d.getDay() + offset * 7);
   return d;
 }
 function rangoSemana() {
-  const ini = lunesDe(semOffset);
+  const ini = domingoDe(semOffset);
   const fin = new Date(ini); fin.setDate(fin.getDate() + 6);
   return { ini, fin, iniS: ymd(ini), finS: ymd(fin) };
 }
