@@ -35,6 +35,8 @@
   .pagado-tag { display: inline-block; background: #d63031; color: #fff; font-weight: 800; letter-spacing: 2px; padding: 3px 12px; border-radius: 999px; font-size: 13px; }
   .pagar-btn { background: #2e7d32; color: #fff; border: none; padding: 8px 18px; border-radius: 999px; font-weight: 700; font-size: 14px; cursor: pointer; }
   .deshacer-btn { background: transparent; color: #ff8a80; border: 1px solid rgba(214,48,49,.6); padding: 5px 12px; border-radius: 999px; cursor: pointer; margin-left: 8px; }
+  .ag-acciones { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: flex-end; max-width: 62%; }
+  .ag-acciones .deshacer-btn { margin-left: 0; }
   .linea { display: flex; justify-content: space-between; font-size: 14px; padding: 3px 0; color: #ddd; }
   .linea.total { border-top: 1px solid #3a3a44; margin-top: 6px; padding-top: 8px; font-weight: 800; font-size: 16px; color: #fff; }
   .general { background: linear-gradient(135deg, #23232b, #15151a); border: 1px solid #ffd75e55; border-radius: 14px; padding: 16px; margin-bottom: 14px; text-align: center; }
@@ -539,9 +541,9 @@ function renderAguinaldos() {
   const tot = rows.reduce((a, x) => a + Number(x.monto || 0), 0);
   const pag = rows.filter(x => x.pagado).reduce((a, x) => a + Number(x.monto || 0), 0);
   $('lista-aguinaldos').innerHTML = (rows.length ? rows.map(a =>
-    '<div class="item"><div class="info"><span class="fecha">' + a.nombre + '</span><div class="monto">' + fmt(a.monto) + '</div></div>' +
+    '<div class="item"><div class="info"><span class="fecha">' + a.nombre + '</span><div class="monto">' + fmt(a.monto) + '</div></div><div class="ag-acciones">' +
     (a.pagado ? '<span class="pagado-tag">PAGADO</span> <button class="deshacer-btn" onclick="pagarAguinaldo(' + a.id + ', false)">Deshacer</button>' : '<button class="pagar-btn" onclick="pagarAguinaldo(' + a.id + ', true)">💵 PAGAR</button>') +
-    ' <button class="deshacer-btn" onclick="editarAguinaldo(' + a.id + ', ' + Number(a.monto || 0) + ')">✏️ Editar</button> <button class="deshacer-btn" onclick="borrarAguinaldo(' + a.id + ')">🗑</button></div>').join('') +
+    ' <button class="deshacer-btn" onclick="editarAguinaldo(' + a.id + ', ' + Number(a.monto || 0) + ')">✏️ Editar</button> <button class="deshacer-btn" onclick="borrarAguinaldo(' + a.id + ')">🗑</button></div></div>').join('') +
     '<div class="linea total" style="margin-top:8px;"><span>Total ' + gridSuc + '</span><span>' + fmt(tot) + ' · pagado ' + fmt(pag) + ' · falta ' + fmt(tot - pag) + '</span></div>'
     : '<p class="vacio">Sin aguinaldos de ' + gridSuc + '.</p>');
 }
