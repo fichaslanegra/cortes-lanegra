@@ -540,12 +540,28 @@ function renderAguinaldos() {
   const pag = rows.filter(x => x.pagado).reduce((a, x) => a + Number(x.monto || 0), 0);
   $('lista-aguinaldos').innerHTML = (rows.length ? rows.map(a =>
     '<div class="item"><div class="info"><span class="fecha">' + a.nombre + '</span><div class="monto">' + fmt(a.monto) + '</div></div>' +
-    (a.pagado ? '<span class="pagado-tag">PAGADO</span> <button class="deshacer-btn" onclick="pagarAguinaldo(' + a.id + ', false)">Deshacer</button>' : '<button class="pagar-btn" onclick="pagarAguinaldo(' + a.id + ', true)">💵 PAGAR</button>') + '</div>').join('') +
+    (a.pagado ? '<span class="pagado-tag">PAGADO</span> <button class="deshacer-btn" onclick="pagarAguinaldo(' + a.id + ', false)">Deshacer</button>' : '<button class="pagar-btn" onclick="pagarAguinaldo(' + a.id + ', true)">💵 PAGAR</button>') +
+    ' <button class="deshacer-btn" onclick="editarAguinaldo(' + a.id + ', ' + Number(a.monto || 0) + ')">✏️ Editar</button> <button class="deshacer-btn" onclick="borrarAguinaldo(' + a.id + ')">🗑</button></div>').join('') +
     '<div class="linea total" style="margin-top:8px;"><span>Total ' + gridSuc + '</span><span>' + fmt(tot) + ' · pagado ' + fmt(pag) + ' · falta ' + fmt(tot - pag) + '</span></div>'
     : '<p class="vacio">Sin aguinaldos de ' + gridSuc + '.</p>');
 }
 async function pagarAguinaldo(id, val) {
   await sb.from('aguinaldos').update({ pagado: val }).eq('id', id);
+  cargarTodo();
+}
+async function editarAguinaldo(id, actual) {
+  const v = prompt('Nuevo monto del aguinaldo:', actual);
+  if (v === null) return;
+  const monto = parseFloat(v);
+  if (isNaN(monto) || monto < 0) { alert('Monto no válido.'); return; }
+  const { error } = await sb.from('aguinaldos').update({ monto }).eq('id', id);
+  if (error) { alert('No se guardó: ' + error.message); return; }
+  cargarTodo();
+}
+async function borrarAguinaldo(id) {
+  if (!confirm('¿Eliminar este aguinaldo?')) return;
+  const { error } = await sb.from('aguinaldos').delete().eq('id', id);
+  if (error) { alert('No se eliminó: ' + error.message); return; }
   cargarTodo();
 }
 
